@@ -20,7 +20,7 @@ COMPOSITION with memory_search (the native leg):
   calls memory_search directly.
 
 USAGE:
-  python3 hybrid_recall.py "<query>" [--intent-hint fact|recent|semantic|relational]
+  python3 hybrid_recall.py "<query>" [--intent-hint fact|recent|semantic|relational|code|history]
         [--external-hits <json-file-or-'-'>] [--k 5] [--json]
 
 STATUS: STEP 1 skeleton. classify() + leg dispatch wired; fuse/rerank/compile are
@@ -61,7 +61,22 @@ INTENTS = {
     # (the design decision that created X). Neither Graphify (no memory) nor plain
     # dinomem (no code) can answer this alone.
     "code":       ["code_query", "memory_external", "memory_native", "graph_search"],
+    # HISTORY: the past of a file/feature (old/deleted version, when removed).
+    # git_history = the snapshot store's evidence (sha+date); memory legs = why.
+    "history":    ["git_history", "memory_external", "memory_native", "session_search"],
 }
+# History-intent phrases (EN + ID). Narrow on purpose: bare "since"/"before"/"dulu"
+# appear in ordinary recall ("since we decided"), so only multi-word or
+# unambiguous forms trigger. A miss just means the default fuzzy legs run.
+_HISTORY_RE = re.compile(
+    r"\b(?:old|older|previous|earlier|original) (?:version|implementation|code|file)\b"
+    r"|\bversi (?:lama|sebelumnya)\b|\bkode lama\b|\bimplementasi lama\b"
+    r"|\b(?:was|got|been) (?:deleted|removed)\b"
+    r"|\bwhen (?:was|did) .{1,60}?\b(?:deleted|removed|added|changed|introduced)\b"
+    r"|\b(?:deleted|removed) (?:file|feature)\b|\bused to (?:work|look|be)\b|\bwork(?:ed)? before\b"
+    r"|\bsince when\b|\bsejak kapan\b|\bkapan (?:di)?(?:hapus|tambah|ubah)\w*"
+    r"|\bdihapus\b|\bdulu(?:nya)? (?:gimana|bagaimana|kayak|seperti)\b"
+    r"|\bfile history\b|\bhistory of\b|\briwayat (?:file|perubahan)\b", re.I)
 DEFAULT_LEGS = ["memory_external", "memory_native", "docs_search",
                 "session_search", "graph_search"]
 
@@ -72,6 +87,10 @@ def classify(query: str, hint: str | None) -> list[str]:
     if hint and hint in INTENTS:
         return INTENTS[hint]
     q = query.lower()
+    # history first: "how did X work before" otherwise lands on semantic/code legs
+    # that only see TODAY's files and memory, never the deleted version.
+    if _HISTORY_RE.search(query):
+        return INTENTS["history"]
     # code triggers checked FIRST: the 'code' intent already bundles graph+memory
     # for the 'why' half, so a query mixing code terms + 'why' (the killer
     # 'what does X do AND why does it exist') routes here, not to bare relational.
@@ -286,7 +305,44 @@ def leg_memory_native(query: str, k: int) -> list[dict]:
     return out
 
 
+def leg_git_history(query: str, k: int) -> list[dict]:
+    """HISTORY leg: ask the workspace's snapshot store (.dinomem-snap.git, then
+    the repo's own git) via base's procedures/git_history.py CLI. A file-shaped
+    token -> `find` (first-seen / deleted-at sha+date); else one identifier-shaped
+    token -> `grep` pickaxe. FAIL-SOFT: no CLI (older base), no store, no token,
+    no hit -> []. Evidence only; restoring is the backup-restore skill's job."""
+    cli = WS / "procedures" / "git_history.py"
+    if not cli.is_file():
+        return []
+    files = re.findall(r"[\w./-]*\w\.(?:py|ts|tsx|js|mjs|jsx|md|json|sh|ya?ml|toml|css|html|txt|sql)\b", query)
+    idents = [t for t in re.findall(r"\b[A-Za-z_][A-Za-z0-9_]{3,}\b", query)
+              if "_" in t or re.search(r"[a-z][A-Z]", t)]
+    base = [PY, str(cli), "--repo", str(WS), "--json"]
+    out: list[dict] = []
+    if files:
+        d = _run_json(base + ["find", files[0].split("/")[-1], "--limit", str(k)])
+        for r in ((d or {}).get("result") or [])[:k] if isinstance(d, dict) else []:
+            dels = ", ".join(f"{e['sha']} {e['date']}" for e in r.get("deletions", []))
+            fs, le = r.get("first_seen", {}), r.get("last_event", {})
+            state = f"DELETED (deleted-at {dels})" if r.get("deleted") else "present"
+            out.append({"leg": "git_history", "score": 0.95, "uri": r["path"],
+                        "content": f"{r['path']} [{state}] first-seen {fs.get('sha')} {fs.get('date')}, "
+                                   f"last change {le.get('sha')} {le.get('date')} ({d.get('store')}). "
+                                   + (f"Old content: git_history.py show {r['path']} --before-delete"
+                                      if r.get("deleted") else
+                                      f"Timeline: git_history.py log {r['path']}")})
+    elif idents:
+        d = _run_json(base + ["grep", idents[0], "-n", str(k)])
+        for e in ((d or {}).get("result") or [])[:k] if isinstance(d, dict) else []:
+            verb = "removed from" if e["status"] == "D" else "changed in"
+            out.append({"leg": "git_history", "score": 0.9, "uri": e["path"],
+                        "content": f"'{idents[0]}' {verb} {e['path']} at {e['sha']} {e['date']} "
+                                   f"({d.get('store')})"})
+    return out
+
+
 LEG_FN = {
+    "git_history": leg_git_history,
     "docs_search": leg_docs_search,
     "session_search": leg_session_search,
     "graph_search": leg_graph_search,

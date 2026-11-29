@@ -1,6 +1,6 @@
 ---
 name: retrieval-routing
-description: Pick the right retrieval route for a query and ingest long documents / structured data / code structure correctly in dinomem-neuron. Read this when deciding between hybrid_recall (the fuzzy-recall fusion door) vs the exact/ingest/meta forks (data_query / grep / docs_ingest / data_register / code_graph / code_query / memory.diffs / retrieval_log), when a long document is shared or uploaded, when a query is a row/count/range/filter/aggregate over structured data (csv/json/parquet), or when navigating THIS repo's own source (what calls X / X calls what / class hierarchy / where a function is defined / build or refresh the code graph).
+description: Pick the right retrieval route for a query and ingest long documents / structured data / code structure correctly in dinomem-neuron. Read this when deciding between hybrid_recall (the fuzzy-recall fusion door) vs the exact/ingest/meta forks (data_query / grep / docs_ingest / data_register / code_graph / code_query / git_history / memory.diffs / retrieval_log), when a long document is shared or uploaded, when a query is a row/count/range/filter/aggregate over structured data (csv/json/parquet), when the query is about the PAST of a file, feature, memory or config (old/deleted version, when X was added/changed/removed, what changed since a date, since when something broke, what a pin said before, config drift, verifying a claim about what was done on a date — use the snapshot store via git_history.py, never conclude 'no history' from the main repo's git log), or when navigating THIS repo's own source (what calls X / X calls what / class hierarchy / where a function is defined / build or refresh the code graph).
 ---
 
 # Retrieval routing (dinomem-neuron)
@@ -26,6 +26,7 @@ fires the right legs, fuses, dedups, reranks, and compiles with provenance.
 | **META** what changed in memory (adds/merges/deletes) | read `memory/.diffs/` (newest JSON) |
 | **META** which retrieval tool ran · routing quality | `kb/retrieval_log/` (`_retrieval_log.py --list`/`--health`) |
 | **FUZZY** fact · decision · preference · todo · meaning · passage · recent convo (<7d) · relational (why/led-to/affects/trace) | **`hybrid_recall`** (the one door) |
+| **HISTORY** old/previous version · removed/deleted file or feature · when was X added/changed/deleted · when did text X appear/disappear · what changed since D/today · since when is it broken · what a memory pin said before · config drift · "did I really do X on D" · when last touched | `python3 procedures/git_history.py stores\|find\|log\|show\|diff\|since\|grep` — **snapshot store `.dinomem-snap.git` FIRST**, then the repo's own git. **Never** conclude "no history" from the main repo's `git log`. Full intent→command map: § History below |
 | **PEER** what do I know about *the person I am talking to right now* · "inget apa soal gue" · "we discussed this before" (said by a non-owner) | `peer_recall` (native tool) — **NEVER** fused; scope is server-side, takes no target |
 
 **Using `hybrid_recall`:** `python3 tools/hybrid_recall.py "<natural-language
@@ -170,6 +171,56 @@ epub/md/txt) · "save/remember this doc" · content `>2000 chars`.
 re-ingested daily 04:00 UTC; ready for `docs_search` after. **Never** save long
 docs to `memory/`. Row/count/range/aggregate over structured data → `data_query`,
 not `docs_search`.
+
+## History → `git_history.py` (snapshot store FIRST)
+
+**Why this section exists (measured 2026-11-29):** asked for a deleted file's old
+implementation, the agent ran `git show` in the PARENT repo (last manual commit 6
+days old) and told the owner "no auto commit exists". The workspace's
+`.dinomem-snap.git` held a commit every 15 min, had the file, and recorded the exact
+deletion commit. **RULE: never conclude "no history / no auto-commit / no backup"
+from the main repo's `git log` alone.** Ask the stores in precedence order, and say
+which ones you checked.
+
+**Store precedence** (`git_history.py stores` prints all of them + their window):
+
+| # | Store | Granularity | Notes |
+| - | ----- | ----------- | ----- |
+| 1 | `.dinomem-snap.git` (per workspace) | every ~15 min, automatic | curated text scope (below); **full history, no rolling window** (every tick since the store's last rebuild; old ticks collapse only as emergency housekeeping at disk ≥80%). The limit is SCOPE, not age |
+| 2 | workspace / parent repo `.git` | manual commits only | can be **days** stale; often ignores the workspace dirs entirely |
+| 3 | `workspace_backup.py` snapshots | periodic full copies | restore side → `backup-restore` skill |
+
+**Scope limit of store #1:** it tracks text the agent writes (memory, notes,
+skills, procedures, tools, configs, code under the workspace). It does **NOT** track:
+`logs/`, `cache/`, `memory/cache/`, vector DBs (`kb/vector_db*`, `kb/memory_neuron/`,
+`kb/code_graph/`), sqlite files, `venv`/`node_modules`/`__pycache__`, `media/inbound/`,
+and any file > 10 MB (unless allowlisted). Full rules:
+`.dinomem-snap.git/info/exclude`. So **"not in snap" → check store #2, then #3,
+before saying it is gone.**
+
+**Intent → command** (all read-only; run from the workspace root, or pass `--repo`):
+
+| Intent | Command |
+| ------ | ------- |
+| 1. Old version · removed feature · "how did X work before" | `git_history.py find <name> --deleted` → `show <path> --before-delete` (or `show <path> --at 2026-11-20[T14:00]`, `--sha S`) |
+| 2. When was X added / changed / deleted | `find <name>` (first-seen, last-change, every `deleted-at`) · `log <path> -n 30` (A/M/D timeline) |
+| 3. When did a string / function appear or disappear | `grep <text> [--path P]` (pickaxe: commits where the count of TEXT changed) |
+| 4. What changed since D / today / since the last session, workspace-wide | `since today` · `since 2026-11-28T09:00` · `since "3 hours ago"` · `since <sha>` · add `--path memory/` to narrow |
+| 5. "Since when is this broken?" / regression | `diff <path> --at D` (unified diff: version at D → current file). To find the FIRST bad snapshot: `log <path>` lists the candidate shas; `show <path> --sha S` / `diff <path> --sha S` on the middle one, then halve toward the side that is still good (manual bisect; ~log2(N) looks) |
+| 6. Memory history: what a pin / note / belief said before, when it was superseded | `log memory/<file>.md` → `show memory/<file>.md --sha S` (byte-exact). Commits made by memory writers carry a **semantic subject** (e.g. `dedup-merge: … <- …`), which `log` prints after `--`. `memory/.diffs/` stays the quick META view; git is the authoritative one |
+| 7. Config drift: what changed in `openclaw.json` | Only if the timer runs with `AUTOSNAP_CONFIG_SNAPSHOT` (installer `--config-snapshot-agent`): a secret-masked, agent-sliced copy at `configs/openclaw.json` → `log configs/openclaw.json` / `diff configs/openclaw.json --at D`. If `log` shows a single baseline commit, the copy is **not** being refreshed → fall back to `<openclaw-home>/.backups/openclaw.json.*` + `openclaw.json.last-good` (config-guard), and say so |
+| 8. Verify a claim about the past ("did I really ship/edit X on D?") | `log <path>` / `since D --path <dir>` / `grep <text>` → quote sha + date as evidence. This is `investigate_before_act`: evidence from snapshots, not from memory of having done it |
+| 9. Staleness: when was this file last touched | `log <path> -n 1` |
+| 10. Accidental overwrite / delete — put it BACK | **not this section** → `backup-restore` skill (restore) |
+
+Notes:
+- "no match" names the stores it checked; it is a statement about those stores only.
+- Commit subjects are mostly structural (`auto-snapshot … · +A ~M -D · topdir`);
+  once the updated auto-commit.sh is deployed, ticks also append the deleted paths when there are ≤3. Never find a
+  deletion by reading subjects: `find`/`log` read the per-file status, which is reliable.
+- `since` diffs against the CURRENT working tree, so it includes edits made after the
+  last tick.
+- Big stores are slow (`find` ~20 s on 4k commits): one well-aimed call, not a loop.
 
 ## Code structure → `code_query` (graph)
 
