@@ -5,7 +5,7 @@ description: Answer broad, synthesis-style tasks over one OR MORE ingested long 
 
 # Synthesize from a document (dinomem-neuron)
 
-`docs_search` (see the `retrieval-routing` skill + `TOOLS.md`) retrieves the
+`docs_search` (see the `retrieval-routing` skill + the `neuron-tools` skill for its flags) retrieves the
 **top-k most relevant chunks** for ONE query. That is perfect for a narrow lookup
 ("what does the book say about compounding?") but **too shallow for a WIDE task**
 ("make a financial plan based on this book"). One query returns ~5-10 chunks, so a

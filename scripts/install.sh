@@ -37,6 +37,8 @@ if [ -f "$SKILL_DIR/lib/block_guard.sh" ]; then
   # shellcheck source=/dev/null
   . "$SKILL_DIR/lib/block_guard.sh"
 fi
+# shellcheck source=../lib/retire_tools_md.sh
+. "$SKILL_DIR/lib/retire_tools_md.sh"
 WS="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}"
 AGENT_ID=""
 INSTANCE_ID=""   # --instance <agent-id>: scripted single-instance target (skips prompt)
@@ -183,7 +185,7 @@ _oc_probe_bundled_discovery() {
   esac
 }
 # wire_managed_block FILE BEGIN END BLOCK LABEL — idempotent UNCONDITIONAL upsert of
-# one managed marker span. WHY it exists: AGENTS.md and TOOLS.md both carry a neuron
+# one managed marker span. WHY it exists: AGENTS.md carries a neuron (TOOLS.md used to, until OpenClaw retired it)
 # managed block; the old skip-unless-force wiring meant an upgrade SILENTLY kept a
 # stale block (no code_query/code_graph) forever. Contract: if the BEGIN..END span
 # is present, strip EXACTLY that span (fixed-string match on neuron's OWN markers —
@@ -971,7 +973,7 @@ if [ -f "$WS/AGENTS.md" ] && grep -qF "rag_long_docs" "$WS/AGENTS.md" 2>/dev/nul
   warn "AGENTS.md already has a rag_long_docs section — neuron block will be appended. Check for duplicates after install."
 fi
 # Root files size check
-ROOT_FILES="AGENTS.md SOUL.md IDENTITY.md TOOLS.md USER.md"
+ROOT_FILES="AGENTS.md SOUL.md IDENTITY.md TOOLS.md USER.md"  # TOOLS.md: retired upstream, still measured while it exists
 TOTAL_CHARS=0
 for rf in $ROOT_FILES; do
   if [ -f "$WS/$rf" ]; then
@@ -3637,7 +3639,7 @@ fi
 
 # ── REPAIR-CRON GUARD (content + config + plugins) ──────────────────────────
 # --repair-cron means "re-register ONLY the crons". Everything from here to the
-# self-check is CONTENT, not cron: managed AGENTS.md + TOOLS.md block rewrites,
+# self-check is CONTENT, not cron: managed AGENTS.md block rewrites (+ retiring the old TOOLS.md block),
 # openclaw.json bootstrap caps, the two note-claim hook plugins, and the
 # recall-gate neuron-tier override. Verified zero cron registrations inside this
 # region, so fencing it cannot skip a cron lane. The self-check + cron gate stay
@@ -3663,6 +3665,7 @@ DINOMEM_BODY=$(cat <<'DINOMEM_NEURON_AGENTS_BODY'
   # Neuron ships AgentSkills that hold the full procedures. Read the SKILL.md when its trigger fires; the stubs below are just the when-to-use.
   recall_door_binding: base M0/M1/M2 upgraded_recall_door → hybrid_recall
   retrieval-routing: which retrieval tool per query (docs_search | session_search | memory_search | data_query | graph_search | code_query | grep) + how to ingest long docs/images, register/query structured data, AND build/query the code-structure graph. READ when: doc OR image shared/uploaded (pdf/docx/etc OR jpg/png/screenshot/photo/scan) | save/remember a doc or image | content >2000 chars | row|count|range|filter|sort|aggregate|field-lookup over csv/json/parquet | navigating THIS repo's own source (what calls X | X calls what | class hierarchy | where a fn is defined | edge path A->B) OR code_query returns [stale]/empty (build/refresh via code_graph) | unsure which retrieval tool to use.
+  neuron-tools: exact CLI spec (path, subcommands, flags, defaults, output fields, caveats) for session_search | docs_search | data_query | data_register | code_graph | code_query. READ before building a call whose flags/output you are not sure of. retrieval-routing = WHICH tool; neuron-tools = HOW to call it. (Replaces the old TOOLS.md block — OpenClaw retired TOOLS.md.)
   memory-pinning: how to write durable memory — permanent _pin_ facts and transient _note_ todos/reminders — with the semantic dedup gate + auto-note triggers. READ when: user says remember/pin/note this | your reply commits to deferred/external work | a todo/reminder/time-bound item arises. Always run the dedup gate (procedures/memory_dedup_check.py) BEFORE authoring a NEW _pin_/_note_; match:true -> merge into the existing file, not a second one.
   project-notes: plan+execute multi-step builds as durable on-disk project notes (format, estimate gate, heaviness/turn-boundary, self-check, resume_state). READ when: a request trips the project gate (>3 files OR >5 sequential tool-steps OR research-then-build OR user says project/build) | resuming an in_progress project note.
   note-claim: claim a project/task _note_ before editing it from a live session so the Advancer/Improver/Deleter crons back off. READ + claim BEFORE the first multi-turn or build-related edit to any memory/_note_*.md a cron could also touch.
@@ -3672,7 +3675,7 @@ DINOMEM_BODY=$(cat <<'DINOMEM_NEURON_AGENTS_BODY'
 
 ## retrieval_tools_quickref
   # EXACT-vs-FUZZY fork. Check the EXACT/ingest/meta forks first; everything else
-  # (semantic recall) goes through the ONE fuzzy door. Full rules in retrieval-routing skill.
+  # (semantic recall) goes through the ONE fuzzy door. Full rules in retrieval-routing skill; exact flags/output per tool in neuron-tools skill.
   # --- EXACT / ingest / meta (explicit, NEVER fused) ---
   row | count | range | filter | sort | aggregate | field lookup (csv|json|parquet) → data_query (exact SQL, NOT memory_search)
   exact pattern | regex | grep | exact-string over raw text/logs → exec (ripgrep/grep)
@@ -3737,280 +3740,15 @@ else
   warn "AGENTS.md missing a base or neuron block after wiring — leaving restore-trap armed (original will be restored on exit)"
 fi
 
-# ── Wire TOOLS.md ────────────────────────────────────────────────────────────
-# AGENTS.md carries the WHEN/policy (session_deep_recall). TOOLS.md carries the
-# HOW/capability spec — the CLI surface + output schema the agent consults to
-# construct a non-trivial call. Inject the matching tool reference block so the
-# tools neuron adds aren't orphaned (registered only in a policy block).
-hr "TOOLS.md"
-TOOLS="$WS/TOOLS.md"
-if [ -f "$TOOLS" ]; then
-  bash "$SKILL_DIR/scripts/file-backup.sh" "$TOOLS" >/dev/null 2>&1 && ok "TOOLS.md backed up" || true
-fi
-TOOLS_BODY=$(cat <<'DINOMEM_NEURON_TOOLS_BODY'
-  session_search:
-    path: tools/session_search.py
-    type: exec
-    db: kb/vector_db_sessions
-    capabilities:
-      - session_deep_recall
-      - semantic_search_archived_sessions
-      - recency_weighted_reranking
-      - list_indexed_sessions
-    scope: |
-      Indexes only archived session .jsonl within the last 21 days (MAX_AGE_DAYS),
-      ingested by procedures/session_ingest.py (cron via auto_session_reset.py,
-      every 15 min). If the DB is missing, the tool errors with a build hint.
-    inputs:
-      query:
-        type: string
-        required: false
-        note: "Positional. Required unless --list. Use natural language, not code identifiers."
-      k:
-        type: integer
-        required: false
-        default: 5
-        note: "Number of results after recency-weighted rerank."
-      session:
-        type: string
-        required: false
-        note: "Filter by session name substring (--session)."
-      list:
-        type: boolean
-        required: false
-        note: "List all indexed sessions; no query needed (--list)."
-      json:
-        type: boolean
-        required: false
-        default: false
-        note: "Output raw JSON instead of formatted text (--json)."
-    output:
-      type: list
-      structure: chunks_with_metadata
-      fields:
-        - content: "Chunk text (consecutive user+assistant exchanges)."
-        - score: "Relevance score (rounded). Reranked: large score gap => relevance wins; near-tie => recency decides."
-        - session_name: "Source session identifier."
-        - archived_date: "Date the session was archived (YYYY-MM-DD)."
-        - chunk_index: "Position of chunk within the session."
-        - source_file: "Archived .jsonl filename."
-    constraints:
-      mode: read_only
-    libraries:
-      - langchain_chroma
-      - langchain_huggingface
-      - sentence-transformers (multilingual-e5-small, local)
-
-  docs_search:
-    path: tools/docs_search.py
-    type: exec
-    db: kb/vector_db_docs
-    capabilities:
-      - semantic_search_long_docs
-      - structure_aware_retrieval
-      - filter_by_document
-      - filter_by_section
-      - list_indexed_documents
-    note: errors with a build hint if kb/vector_db_docs is missing (run docs_ingest.py)
-    inputs:
-      query:
-        type: string
-        required: false
-        note: "Positional. Required unless --list. Natural language."
-      k:
-        type: integer
-        required: false
-        default: 5
-        note: "Number of results (--k)."
-      doc:
-        type: string
-        required: false
-        note: "Filter by document title/filename substring (--doc)."
-      section:
-        type: string
-        required: false
-        note: "Filter by section title substring (--section)."
-      max_chars:
-        type: integer
-        required: false
-        default: 1500
-        note: "Truncate chunk content (--max-chars)."
-      list:
-        type: boolean
-        required: false
-        note: "List all indexed documents; no query needed (--list)."
-      json:
-        type: boolean
-        required: false
-        default: false
-        note: "Output raw JSON instead of formatted text (--json)."
-    output:
-      type: list
-      structure: chunks_with_metadata
-      fields:
-        - content: "Chunk text (section-aware)."
-        - score: "Relevance score."
-        - doc_title: "Source document title/filename."
-        - section_title: "Section the chunk belongs to."
-        - chunk_index: "Position of chunk within the document."
-    constraints:
-      mode: read_only
-    libraries:
-      - langchain_chroma
-      - langchain_huggingface
-      - sentence-transformers (multilingual-e5-small, local)
-
-  data_query:
-    path: tools/data_query.py
-    type: exec
-    db: kb/data_store/data.duckdb
-    catalog: kb/data_store/catalog.json
-    capabilities:
-      - exact_sql_retrieval
-      - csv_json_parquet_ingest
-      - semi_structured_nested_json
-      - filter_range_sort_aggregate
-      - multi_table_one_db
-      - list_catalog_tables
-      - select_only_readonly
-    inputs:
-      sql:
-        type: string
-        required: false
-        note: "SELECT-only query (--sql). Non-SELECT rejected."
-      table:
-        type: string
-        required: false
-        note: "Scope/inspect one catalog table (--table)."
-      list:
-        type: boolean
-        required: false
-        note: "List catalog tables+schema+keywords; no sql needed (--list)."
-      format:
-        type: string
-        required: false
-        default: text
-        note: "text|json output (--format)."
-    output:
-      type: list
-      structure: rows
-    constraints:
-      mode: read_only
-    libraries:
-      - duckdb
-
-  data_register:
-    path: procedures/data_register.py
-    type: exec
-    db: kb/data_store/data.duckdb
-    catalog: kb/data_store/catalog.json
-    capabilities:
-      - materialize_csv_json_parquet
-      - infer_column_types
-      - write_catalog_entry
-      - refresh_prune_hash_skip
-      - nested_json
-    inputs:
-      file:
-        type: string
-        required: false
-        note: "Source file to register (--file); csv|json|parquet."
-      name:
-        type: string
-        required: false
-        note: "Table name (--name); SQL-safe identifier."
-      desc:
-        type: string
-        required: false
-        note: "One-line dataset description (--desc)."
-      keywords:
-        type: string
-        required: false
-        note: "Comma-separated routing keywords (--keywords)."
-      list:
-        type: boolean
-        required: false
-        note: "List registered tables (--list)."
-      dry_run:
-        type: boolean
-        required: false
-        note: "Validate readability; no write (--dry-run)."
-      refresh:
-        type: boolean
-        required: false
-        note: "Re-scan sources; update schema/rows; prune vanished (--refresh)."
-    output:
-      type: text
-    constraints:
-      mode: read_write
-    libraries:
-      - duckdb
-
-  code_graph:
-    path: procedures/code_graph.py
-    type: exec
-    db: kb/code_graph/
-    purpose: "ZERO-LLM code-structure indexer. tree-sitter AST -> nodes(file|function|class|method w/ file:line) + edges(calls|imports|inherits|contains, provenance extracted|inferred) into a SEPARATE code graph (reuses the graph_store SQLite backend, not the memory DB file). Build the structural index ONCE at $0, then code_query serves scoped subgraphs instead of grep+read whole files into context (~20x fewer tokens on big repos)."
-    capabilities:
-      - ast_extract_no_llm
-      - path_and_line_nodes
-      - extracted_inferred_provenance
-      - git_incremental_rebuild
-      - churn_node_weight
-    inputs:
-      path:
-        type: string
-        required: false
-        note: "Root to index (--path). Ladder: --path > DINOMEM_CODE_ROOTS env > agent workspace > ~/.openclaw."
-      lang:
-        type: string
-        required: false
-        note: "Restrict to one lang key, e.g. python (--lang). Default: all allowlisted extensions."
-      full:
-        type: boolean
-        required: false
-        note: "Force full rebuild (--full). Default: git-incremental when a prior DB+sha+cache exist (re-parses ONLY changed files; fail-open to full)."
-    output:
-      note: "Summary: mode (full|incremental|noop), node/edge counts, built_at_sha, parse_errors."
-    constraints:
-      mode: read_write
-    libraries:
-      - tree-sitter-language-pack (or tree-sitter + tree-sitter-languages)
-    caveat: "OPTIONAL dep. Missing tree-sitter -> code_graph OFFLINE (fail-soft, rest of neuron unaffected). ZERO LLM in the build path by design."
-
-  code_query:
-    path: tools/code_query.py
-    type: exec
-    db: kb/code_graph/code_graph.json
-    purpose: "Query the code-structure graph. Ask for a SCOPED subgraph (what a symbol calls / is called by / inherits / lives in, or the edge path A->B) with file:line + EXTRACTED/INFERRED tags, instead of grep+read whole files. Reuses graph_search traversal (no fork)."
-    subcommands:
-      - "explain <symbol>   # neighborhood: contains/calls/called-by/imports/inherits, each file:line + provenance"
-      - "path <A> <B>       # shortest edge path A -> B (how one symbol reaches another)"
-      - "query \"<nl>\"       # fuzzy-find best-matching symbol then explain it"
-    inputs:
-      hops:
-        type: integer
-        required: false
-        note: "Traversal depth for explain/query (--hops, default 1)."
-      path_prefix:
-        type: string
-        required: false
-        note: "Scope to a file-path prefix, e.g. procedures/ (--path)."
-      db:
-        type: string
-        required: false
-        note: "Code graph json path (--db, default kb/code_graph/code_graph.json)."
-    output:
-      note: "Grouped edges w/ file:line + EXTRACTED/INFERRED tags. Prints a [stale] warning when built_at_sha != repo HEAD (refresh via code_graph.py). Also served fused via the hybrid_recall CODE leg for 'what does X do AND why'."
-    constraints:
-      mode: read_only
-DINOMEM_NEURON_TOOLS_BODY
-)
-TOOLS_BLOCK="$BEGIN
-$TOOLS_BODY
-$END"
-
-wire_managed_block "$TOOLS" "$BEGIN" "$END" "$TOOLS_BLOCK" "TOOLS.md"
+# ── Retire TOOLS.md block ───────────────────────────────────────────────────
+# OpenClaw retired TOOLS.md: skills define HOW a tool works, AGENTS.md says WHEN.
+# The CLI spec for session_search / docs_search / data_query / data_register /
+# code_graph / code_query now ships as skills/neuron-tools (installed with the
+# other neuron skills); WHEN stays in the managed AGENTS.md block above
+# (retrieval_tools_quickref + neuron_skills). Upgrades take the old TOOLS.md block
+# back out; operator content elsewhere in TOOLS.md is left alone.
+hr "TOOLS.md (retired)"
+retire_tools_md_block "$WS" "$BEGIN" "$END" "dinomem-neuron"
 
 # ── Patch openclaw.json bootstrap caps ───────────────────────────────────────
 hr "OpenClaw config"
@@ -4051,7 +3789,7 @@ defaults = agents.setdefault("defaults", {})
 
 # bootstrapMaxChars / bootstrapTotalMaxChars -> raise caps to fit what dinomem-neuron
 # injects, so the policy blocks are never silently truncated. Measured, not a
-# fixed delta: read each root bootstrap file's ACTUAL size (the AGENTS.md/TOOLS.md
+# fixed delta: read each root bootstrap file's ACTUAL size (the AGENTS.md
 # blocks have already been appended by this point in the script), and raise the
 # caps to max(existing_or_default, measured + buffer). ONLY ever increases.
 import os
@@ -4798,7 +4536,7 @@ fi
 # ── P3 final self-check (no fake success) ────────────────────────────────────
 # Before declaring success, ASSERT the install is actually sound: (1) marker
 # integrity (BEGIN==END==1 for both dinomem + dinomem-neuron blocks in AGENTS.md,
-# and the neuron TOOLS.md block), (2) every REQUIRED dep imports, (3) an embedding
+# and the retired TOOLS.md neuron block is GONE + skill neuron-tools exists), (2) every REQUIRED dep imports, (3) an embedding
 # endpoint answers. Any miss => list it and exit 1. WHY: the old flow warned on a
 # broken piece then still printed "✔ installed", so a half-dead install looked
 # green. This is the single authoritative gate. Skipped under DRY_RUN.
@@ -4812,7 +4550,11 @@ if [ "$DRY_RUN" != 1 ]; then
   }
   _marker_pair "$WS/AGENTS.md" "BEGIN:dinomem (managed" "<!-- END:dinomem -->" "dinomem(base)"
   _marker_pair "$WS/AGENTS.md" "BEGIN:dinomem-neuron" "<!-- END:dinomem-neuron -->" "dinomem-neuron"
-  _marker_pair "$WS/TOOLS.md" "BEGIN:dinomem-neuron" "END:dinomem-neuron" "TOOLS.md-neuron"
+  # TOOLS.md is retired: the neuron block must be GONE (spec lives in skills/neuron-tools).
+  if [ -f "$WS/TOOLS.md" ] && grep -qF "BEGIN:dinomem-neuron" "$WS/TOOLS.md" 2>/dev/null; then
+    _sc_fail="${_sc_fail}\n    ✗ retired TOOLS.md still carries the dinomem-neuron block in $WS/TOOLS.md"
+  fi
+  [ -f "$WS/skills/neuron-tools/SKILL.md" ] || _sc_fail="${_sc_fail}\n    ✗ skill neuron-tools missing ($WS/skills/neuron-tools/SKILL.md)"
   # REQUIRED deps must import (mirrors P4 REQUIRED tier; a warn-only miss here would
   # let a silently-dead feature ship green).
   for _mod in langchain_chroma langchain_huggingface numpy pandas duckdb yaml tree_sitter spacy; do

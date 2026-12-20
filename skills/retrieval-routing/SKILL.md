@@ -8,7 +8,10 @@ description: Pick the right retrieval route for a query and ingest long document
 Neuron adds retrieval tools base doesn't have (`session_search`, `data_query`,
 `graph_search`, `docs_search`) plus `hybrid_recall` — a fusion layer that runs the
 fuzzy legs together and reranks. This skill is the router: which tool for which
-query, plus how to ingest long docs and structured data.
+query, plus how to ingest long docs and structured data. The exact CLI spec of
+each tool (flags, defaults, output fields) is in the `neuron-tools` skill
+(`DINOMEM_WORKSPACE_PLACEHOLDER/skills/neuron-tools/SKILL.md`) — it replaced the
+old TOOLS.md block, which OpenClaw retired.
 
 ## The router — EXACT-vs-FUZZY fork
 

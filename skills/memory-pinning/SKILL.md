@@ -30,7 +30,7 @@ of five durable surfaces. Answer this first:
 | ------------ | ------- | ----- |
 | A fact, a decision already taken, a person's detail, an outcome, a todo | **memory** ✅ | continue in this skill |
 | A routing rule, an SOP, a "when to use X" policy | root | `self-config` skill → AGENTS.md |
-| A tool spec / how-to-invoke | root | `self-config` skill → TOOLS.md |
+| A tool spec / how-to-invoke | skill | `skill-config` skill → skill body (+ one AGENTS.md trigger line). TOOLS.md is retired. |
 | A persona trait / tone rule | root | `self-config` skill → SOUL.md / IDENTITY.md |
 | A repeatable procedure needed only sometimes | skill | `skill-config` skill |
 | Something time-triggered | cron | `cron-config` skill |
