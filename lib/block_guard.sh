@@ -32,6 +32,8 @@ _bg_sha() {
 # metacharacters — '# --- dinotrust begin (v1.30.0) ---', '<!-- BEGIN:x -->' —
 # matches literally. Stops at the FIRST complete span: a second span means the
 # file is already corrupt, which is the installer's own marker-invariant problem.
+# Resolved once at source time: callers source this from different cwd's.
+_BG_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
 _bg_extract() {
   awk -v b="$2" -v e="$3" '
     !inblk && index($0,b) { inblk=1; print; next }
@@ -67,7 +69,27 @@ block_guard_check() {
   [ -n "$_bg_txt" ] || return 0           # no block on disk -> fresh wire
   _bg_cur="$(printf '%s\n' "$_bg_txt" | _bg_sha)"
   _bg_was="$(cat "$_bg_side" 2>/dev/null)"
-  [ "$_bg_cur" = "$_bg_was" ]
+  [ "$_bg_cur" = "$_bg_was" ] && return 0
+  # A block byte-identical to ANY body this package ever shipped is installer
+  # output, not a hand edit -- even when the sidecar disagrees. Measured
+  # 2026-12-20 (ads lane): the neuron AGENTS block was stock v1.36.0, but the
+  # sidecar still held the v1.26-v1.35 hash because an older upgrade path
+  # rewrote the block without re-recording. The guard refused, the new trigger
+  # line never landed, and the same false positive sat on every lane upgraded
+  # that way. Only an exact match against a released body passes; anything else
+  # still refuses, so a real hand edit is never mistaken for stock.
+  _bg_is_stock "$_bg_tag" "$_bg_cur"
+}
+
+# _bg_is_stock TAG HASH -- 0 when HASH is a released stock body for TAG.
+# List: stock_hashes/<TAG>.sha256 next to lib/ (generated from git tags by
+# scripts/gen_stock_hashes.py; test/stock_hashes_test.sh fails when the current
+# body is missing, so a release cannot ship without it). Missing list -> 1
+# (unknown = not stock = refuse), i.e. the old behaviour, never more permissive.
+_bg_is_stock() {
+  _bg_list="${BLOCK_GUARD_STOCK_DIR:-$_BG_LIB_DIR/../stock_hashes}/$1.sha256"
+  [ -f "$_bg_list" ] || return 1
+  awk -v h="$2" '$1==h{f=1} END{exit !f}' "$_bg_list"
 }
 
 # block_guard_record FILE BEGIN END TAG — call AFTER a successful write.
