@@ -23,10 +23,12 @@
 #   DINOMEM_BASE_REPO   override base repo URL (default https://github.com/02-dino/dinomem)
 set -euo pipefail
 
-# --- Harness dispatch (--harness openclaw|muse|auto) -------------------------
+# --- Harness dispatch (--harness openclaw|muse|generic|auto) ------------------
 # No --harness flag = OpenClaw, exactly as before (backward compatible).
-# --harness muse delegates to adapters/muse/install.sh. --harness auto detects
-# the harness and fails closed when both or neither are present.
+# --harness muse delegates to adapters/muse/install.sh; --harness generic
+# delegates to adapters/generic/install.sh (Tier 2, any shell-capable agent;
+# see docs/HARNESS.md). --harness auto detects OpenClaw vs Muse and fails
+# closed when both or neither are present; generic is never auto-selected.
 _HARNESS=""; _ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -44,7 +46,7 @@ if [ -n "$_HARNESS" ]; then
     if [ "$_HAS_OPENCLAW" = 1 ] && [ "$_HAS_MUSE" = 0 ]; then _HARNESS=openclaw
     elif [ "$_HAS_MUSE" = 1 ] && [ "$_HAS_OPENCLAW" = 0 ]; then _HARNESS=muse
     else
-      echo "cannot auto-detect harness (openclaw=$_HAS_OPENCLAW muse=$_HAS_MUSE); pass --harness openclaw or --harness muse explicitly" >&2
+      echo "cannot auto-detect harness (openclaw=$_HAS_OPENCLAW muse=$_HAS_MUSE); pass --harness openclaw, --harness muse, or --harness generic explicitly" >&2
       exit 2
     fi
   fi
@@ -61,7 +63,18 @@ if [ -n "$_HARNESS" ]; then
       done
       exec bash "$_REPO_DIR/adapters/muse/install.sh" "${_FWD[@]}"
       ;;
-    *) echo "invalid --harness '$_HARNESS' (want openclaw|muse|auto)" >&2; exit 2 ;;
+    generic)
+      _FWD=(); _i=0
+      while [ "$_i" -lt "${#_ARGS[@]}" ]; do
+        case "${_ARGS[$_i]}" in
+          --workspace|--remote|--target|--skills-dir|--instructions) _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); _i=$((_i+2)) ;;
+          --dry-run|--force) _FWD+=("${_ARGS[$_i]}"); _i=$((_i+1)) ;;
+          *) echo "note: ignoring OpenClaw-only flag for generic adapter: ${_ARGS[$_i]}" >&2; _i=$((_i+1)) ;;
+        esac
+      done
+      exec bash "$_REPO_DIR/adapters/generic/install.sh" "${_FWD[@]}"
+      ;;
+    *) echo "invalid --harness '$_HARNESS' (want openclaw|muse|generic|auto)" >&2; exit 2 ;;
   esac
 fi
 set -- "${_ARGS[@]}"

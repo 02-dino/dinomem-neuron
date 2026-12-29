@@ -2,6 +2,8 @@
 
 > What actually changes when your agent goes from *remembering* to *learning*. No feature list — just the lived experience, before and after.
 
+> **Harness-agnostic:** OpenClaw and Muse are first-class; any shell-capable agent works via the generic adapter (see [docs/HARNESS.md](docs/HARNESS.md)). The before/after below is about the learning layer itself, whichever harness drives it.
+>
 > **This is the private learning layer.** It sits on top of [dinomem base](https://github.com/02-dino/dinomem) (the public, self-curating memory system). Base must be installed first. If you only want an agent that stops re-explaining itself, base is enough — see [base's Before / After](https://github.com/02-dino/dinomem/blob/main/BEFORE_AFTER.md). Neuron is for when you want it to *connect the dots you never connected out loud.*
 
 ---

@@ -1,6 +1,15 @@
-# 🧠 dinomem-neuron — Self-Improving Memory for AI Agents
+# 🧠 dinomem-neuron — Harness-Agnostic Self-Improving Memory for AI Agents
 
-> The learning layer on top of [dinomem](https://github.com/02-dino/dinomem). On a daily cron it finds patterns across everything you've told your agent, promotes the stable ones into permanent knowledge, and injects them every turn — so your agent connects January's decision to November's pattern, without touching model weights.
+> The learning layer on top of [dinomem](https://github.com/02-dino/dinomem), for any agent harness. On a daily schedule it finds patterns across everything you've told your agent, promotes the stable ones into permanent knowledge, and keeps them present every turn — so your agent connects January's decision to November's pattern, without touching model weights.
+
+**OpenClaw and Muse are first-class (Tier 1, tested).** Any other shell-capable agent — Claude Code, Codex, Hermes, Cursor-class tools — is supported via the generic adapter (Tier 2, not individually certified). The core (graph, synthesis, promotion, RAG, structured SQL, code graph) is harness-independent; adapters wire a harness to the workspace. See [docs/HARNESS.md](docs/HARNESS.md) for the adapter spec and [adapters/README.md](adapters/README.md) to choose one.
+
+| Tier | Harness | How |
+|---|---|---|
+| 1 — tested | OpenClaw | `bash scripts/install.sh` (no flag, as always) |
+| 1 — tested | Muse | `--harness muse` ([adapters/muse](adapters/muse/README.md)) |
+| 2 — generic | Claude Code, Codex, Hermes, Cursor-class, any shell-capable agent | `--harness generic` ([adapters/generic](adapters/generic/README.md)) |
+| 3 — spec-only | anything else | write an adapter against [docs/HARNESS.md](docs/HARNESS.md) |
 
 Once a day, it builds a graph of how your memories relate, clusters them, and runs synthesis — an LLM pass that finds patterns across everything you've ever told your agent. Insights are rigorously evaluated before being promoted to permanent knowledge. And it's injected every turn, so those insights actually influence behavior.
 
@@ -32,9 +41,9 @@ Experiences → Patterns → Promotion → Behavior Change
 
 ## How behavior changes
 
-Promoted insights are written into `topics/PERSISTENT_AUTO.md` and `memory/_permanent.md`. These feed into `MEMORY.md` — the root file that OpenClaw injects into the agent's context on every turn.
+Promoted insights are written into `topics/PERSISTENT_AUTO.md` and `memory/_permanent.md`. These feed into your harness's always-present context — on OpenClaw that is `MEMORY.md`, the root file injected every turn; on other harnesses the adapter's instruction block + native memory carry the same role, and the adapter never rewrites a curated `MEMORY.md` the harness owns.
 
-Unlike ordinary memories (recalled on demand via `memory_search`), promoted insights are **present on every turn** via `MEMORY.md`. Patterns discovered from experience become part of the agent's baseline behavior — without you writing a single config line.
+Unlike ordinary memories (recalled on demand), promoted insights are **present on every turn**. Patterns discovered from experience become part of the agent's baseline behavior — without you writing a single config line.
 
 ---
 
@@ -100,7 +109,12 @@ The authority-scope gate is **inherited from base** — full mechanics, the peer
 
 ## Quick Start
 
-Here's how to get neuron running.
+Pick your harness first. dinomem base must be installed for the same
+harness before neuron (neuron extends base). No `--harness` flag keeps the
+original OpenClaw install, unchanged; `--harness auto` detects OpenClaw vs
+Muse and fails closed on ambiguity; generic is always explicit.
+
+### OpenClaw (Tier 1)
 
 **Step 1 — dinomem must be installed first**
 ```bash
@@ -143,32 +157,57 @@ python3 ~/.openclaw/workspace-myagent/procedures/memory_synthesis.py
 
 > Don't know your agent ID? Run `openclaw agents list` — it shows all agents and their workspace paths.
 
-### Using Muse instead of OpenClaw?
+### Muse (Tier 1)
 
-dinomem-neuron also ships a Muse adapter: wrapper skills + config + an
-AGENTS.md block that operate an existing dinomem-neuron workspace (local or over
-SSH) from Muse, with the data plane left where it runs. Select it
-explicitly — no `--harness` flag keeps the OpenClaw install above,
-unchanged:
+Wrapper skills + config + an AGENTS.md block that operate an existing
+dinomem-neuron workspace (local or over SSH) from Muse, with the data
+plane left where it runs:
 
 ```bash
 bash dinomem-neuron/scripts/install.sh --harness muse --remote user@host:/path/to/workspace
-# or: --harness auto   (detects the harness; fails closed if ambiguous)
+# or: --harness auto   (detects OpenClaw vs Muse; fails closed if ambiguous)
 ```
 
 See [adapters/muse/README.md](adapters/muse/README.md) for install,
-verify, uninstall, and the OpenClaw-to-Muse mechanism mapping.
+verify, uninstall, and the mechanism mapping.
 
-That's it. Crons handle everything from here.
+### Any other shell-capable agent (Tier 2, generic)
+
+Claude Code, Codex, Hermes, Cursor-class tools, and similar: harness-neutral
+wrapper skills + config + a marker block in your instruction file
+(default `AGENTS.md`). Supported via the generic adapter, not individually
+certified per harness:
+
+```bash
+bash dinomem-neuron/scripts/install.sh --harness generic \
+  --remote user@host:/path/to/workspace --target .
+# local workspace: --workspace /path/to/workspace
+# customize: --skills-dir DIR --instructions FILE (e.g. CLAUDE.md)
+```
+
+See [adapters/generic/README.md](adapters/generic/README.md). Writing an
+adapter for a new harness: [docs/HARNESS.md](docs/HARNESS.md) +
+[adapters/README.md](adapters/README.md).
+
+That's it. Host-side schedules handle everything from here (see each
+adapter's `schedules.md`; installers create no cron jobs on non-OpenClaw
+harnesses).
 
 ---
 
 ## Prerequisites
 
-- [ ] [dinomem](https://github.com/02-dino/dinomem) installed and working (neuron's installer auto-installs/updates base if missing)
+**Core (every harness):**
+
+- [ ] [dinomem](https://github.com/02-dino/dinomem) base installed for your harness (on OpenClaw, neuron's installer auto-installs/updates base if missing; adapter installs warn if the base adapter/config is absent)
 - [ ] At least a few sessions already extracted (`memory/*.md` files exist)
 - [ ] Python 3.8+
 - [ ] TEI embedding server — **auto-installed by base (recommended for full capacity)** (`curl http://localhost:8080/health` → `{"status":"ok"}`). Drives semantic recall/dedup. Base auto-installs Docker/TEI on Linux by default, so you normally do nothing. Not a hard blocker: core memory + all note-lifecycle crons keep working without it, but semantic recall runs slower/weaker until TEI is up. Recommended: let it install.
+**Per-harness:**
+
+- [ ] OpenClaw: gateway + agent workspace (the installer wires config, hooks, and crons; restart the gateway after).
+- [ ] Muse: custom skills support; an existing workspace, local or over SSH. No Docker/TEI, config patching, or MEMORY.md rewrite.
+- [ ] Generic: an agent that reads an instruction file and can run shell commands; an existing workspace, local or over SSH.
 - [ ] **Python packages for the KB search tools** — `langchain-chroma`, `langchain-huggingface`, `langchain-core`. The neuron installer **auto-installs these** (3× retry + `--break-system-packages` fallback) and hard-verifies the imports afterward. They are **required for `docs_search` + `session_search`** (RAG over docs + archived-session recall) and their ingest procedures — those tools error at startup without them. They are **not** required for core `memory_search`/`memory_get` (TEI/HTTP-only) or `graph_search` (stdlib). If auto-install fails on a locked-down box, the installer prints a prominent fix line: `pip install langchain-chroma langchain-huggingface langchain-core` (add `--break-system-packages` if pip complains), then re-run.
 
 ### Minimum spec
@@ -288,7 +327,7 @@ Session → Archive → extract_memory.py → memory/*.md + MEMORY.md + vector D
 
 neuron's **L3** is the **reasoning tier**. `memory_synthesis` and `contradiction_check`
 make validity/judgment calls (emergent-insight synthesis, contradiction logic) — so
-they run `reasoning=True`: your OpenClaw **default** model plus a thinking budget
+they run `reasoning=True`: your harness **default** model (on OpenClaw, the gateway default) plus a thinking budget
 (`DINOMEM_REASONING_THINKING`, default `high`). They ignore `DINOMEM_CHEAP_MODEL`
 on purpose: routing these to a cheap model risks cementing stale insights or
 deleting good memory.
@@ -440,7 +479,7 @@ resume_state: <paths / decisions the next turn needs to resume blind>
 - **Execution loop** — turn boundaries are decided by **step heaviness**. Before each step the agent gauges its execution load. A heavy step (writing + testing a whole tool/file, a multi-file change, research-then-build, a full write→run→debug→verify cycle) gets its **own turn**: do only that step, checkpoint, stop cleanly, report `step n/m done` — because build-and-test work fragments badly when split across turns. Light steps (a tiny edit, config, doc, one-liner) are batched several per turn. When a heavy step is reached with >2 steps remaining, a subagent may continue the rest in clean context. Resumption reads `resume_state` **only** — never chat history — so a blind fresh session continues from the note alone.
 - **Driver (hybrid)** — the user can say "continue", or the **Project Advancer** sweeps `in_progress` projects and advances them unattended. It is triggered by a single **zero-LLM command cron** — the `Project Cron Gate` (every 15 min) — that runs a cheap bash check first and only spins up the Advancer's LLM turn when an `in_progress` note actually exists. On idle ticks the LLM is never invoked at all (truly zero idle cost, not just a short no-op turn). A safety gate keeps autonomy honest: destructive or external steps (delete data, git push, external messages, spend money, credentials) are **not** run unattended — the project pauses and tags the owner for approval (platform-appropriate mention). Read/build/local-file steps proceed on their own. Announcements are state-change only — no repeat spam; malformed/stalled alerts rate-limited to once per 24h.
 - **Atomic task claiming** — before executing any step, a job writes `claimed_by` + `claimed_at` (UTC ISO8601) to the note. Any other job — a second Advancer, the Improver, the Deleter, or the daily review — sees a fresh claim and skips that note. Windows: **live-session claims 120 min** (a human working in an interactive session is never fought), **other-job claims 30 min**; stale or future-dated claims are auto-cleared. This is what stops two jobs (or a cron and a live session) from double-editing the same note.
-- **Project Advancer drives progress** — the **Project Advancer** (every 15 min) advances `in_progress` project steps unattended. Context overflow is handled natively by OpenClaw's safeguard compaction.
+- **Project Advancer drives progress** — the **Project Advancer** (every 15 min) advances `in_progress` project steps unattended. Context overflow is handled by the harness's native compaction (OpenClaw's safeguard compaction on that path).
 
 - **Self-improving closer** — when a project reaches `status: done`, a **Project Improver** cron (`:20`/`:50`) reviews the finished work. It is domain-agnostic and behavior-preserving: it asks whether *this specific* project can be made cheaper/faster/clearer/more reliable and does only that — no prescribed checklist, and "already efficient, nothing to change" is a valid, common outcome. It validates the artifact still meets its `done_when`, then stamps `verified: true` and reports what it did. The same `Project Cron Gate` runs a zero-LLM bash check and only wakes the Improver's LLM turn when a done-but-unverified project exists — so it too costs nothing on idle ticks. External/destructive improvement steps (git push, sends, spend, credentials) stay gated for owner approval. A **Verified Note Deleter** (also gate-driven) then retires `verified` notes — snapshotting each first, promoting any `promote: pin` note — via a deterministic, non-blocking, claim-aware script.
 
@@ -458,7 +497,7 @@ Resolution: once `done_when` is met, the neuron's **Daily Note Review** cron (06
 
 The surface classifier uses the **same discriminator logic as dinomem-base `route.py`** (schedule signal → cron, event signal → hook, else → skill). There is **no root-file promotion** — that's knowledge/persistent promotion, already handled by `memory_promote.py`.
 
-**Why skills auto-write but hooks/crons only stage:** a skill is a passive markdown file. A hook or cron is **runtime-mutating** — it edits `openclaw.json` and actually *runs*. Neuron never auto-installs those. Each staged proposal carries the **exact dinomem-base `hook_tool`/`cron_tool` command** to run (with `--confirmed`) after a human reviews it. This mirrors neuron's existing safety-gate philosophy: local/passive work proceeds unattended, runtime-mutating work pauses for approval.
+**Why skills auto-write but hooks/crons only stage** (OpenClaw runtime surfaces; other harnesses stage the equivalent for their scheduler/hook system)**:** a skill is a passive markdown file. A hook or cron is **runtime-mutating** — it edits `openclaw.json` and actually *runs*. Neuron never auto-installs those. Each staged proposal carries the **exact dinomem-base `hook_tool`/`cron_tool` command** to run (with `--confirmed`) after a human reviews it. This mirrors neuron's existing safety-gate philosophy: local/passive work proceeds unattended, runtime-mutating work pauses for approval.
 
 **Pre-stage safety validation (`promotion_safety.py`).** A confirm prompt isn't enough on its own — a bad hook can break the agent in ways that aren't obvious at a glance. So before a hook/cron proposal is ever staged, it runs a validator grounded in OpenClaw's actual runtime behavior. A **blocker** means the proposal is *rejected, never staged* (`status: rejected_unsafe`); a **warning** stages but is surfaced at confirm time. Hooks get the heavy checks because hooks are where an agent actually breaks:
 
@@ -548,7 +587,9 @@ python3 benchmark/run_all.py --source . \
 
 ---
 
-## Cron schedule
+## Cron schedule (OpenClaw host; other harnesses: adapter `schedules.md`)
+
+On OpenClaw these lanes are registered by the installer. On Muse/generic, the same judgment jobs (advancer/improver/deleter/daily review) run from host-side crontab/systemd on the workspace host — never ephemeral harness timers — per each adapter's `schedules.md`.
 
 | Time | Script | What runs |
 |------|--------|-----------|
@@ -580,7 +621,9 @@ python3 benchmark/run_all.py --source . \
 
 ---
 
-## Install options
+## Install options (OpenClaw path; adapter flags in each adapter README)
+
+`--harness openclaw|muse|generic|auto` selects the harness (no flag = OpenClaw). The flags below are the OpenClaw installer's.
 
 | Flag | Default | Description |
 |------|---------|-------------|
@@ -700,24 +743,30 @@ Yes — RAG is fully independent. Just tell your agent — it handles ingestion 
 **How much extra disk space?**
 Graph JSON: small. Synthesis files: minimal text. Docs vector DB: ~1–2MB per 1000 chunks.
 
-**Does it work with any OpenClaw agent?**
-Yes — fully generic, no agent-specific logic.
+**Does it work with any agent harness?**
+OpenClaw and Muse are first-class/tested; any shell-capable agent (Claude Code, Codex, Hermes, Cursor-class) works via the generic adapter; anything else can implement the [adapter spec](docs/HARNESS.md). No agent-specific logic in core.
 
 ---
 
 ## Update
 
+OpenClaw:
 ```bash
 bash dinomem-neuron/scripts/update.sh --workspace ~/.openclaw/workspace-myagent
 ```
+Muse/generic: pull the repo and re-run your adapter install (idempotent).
 
 ## Uninstall
 
+OpenClaw:
 ```bash
 bash dinomem-neuron/scripts/uninstall.sh --workspace ~/.openclaw/workspace-myagent
 ```
+Muse: `bash adapters/muse/uninstall.sh`. Generic:
+`bash adapters/generic/uninstall.sh --target <dir>`. Adapter uninstalls
+remove skills/config/instruction block only, never workspace data.
 
-This removes neuron cron jobs only. dinomem base config is untouched.
+The OpenClaw uninstall removes neuron cron jobs only. dinomem base config is untouched.
 
 Optional flags:
 - `--purge` — also remove installed scripts

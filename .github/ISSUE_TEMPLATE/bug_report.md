@@ -26,6 +26,7 @@ paste relevant log output here
 
 **Environment**
 - OS: [e.g. Ubuntu 22.04]
-- OpenClaw version: [run `openclaw --version`]
+- Harness: [OpenClaw / Muse / generic (which agent?) / other]
+- Harness version: [e.g. `openclaw --version`]
 - Python version: [run `python3 --version`]
 - dinomem version: [check github/dinomem tag]
