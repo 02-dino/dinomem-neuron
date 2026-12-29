@@ -102,9 +102,9 @@ with open(sys.argv[1], "w") as f:
 PY
 
 # AGENTS.md block: replace existing block in place, never duplicate.
-python3 - "$AGENTS" "$BEGIN" "$END" "$ADAPTER_DIR/agents-block.md" <<'PY'
+python3 - "$AGENTS" "$BEGIN" "$END" "$ADAPTER_DIR/agents-block.md" "$CONFIG_DIR/agents-block.pending.md" <<'PY'
 import os, shutil, sys, time
-agents, begin, end, template = sys.argv[1:5]
+agents, begin, end, template, pending = sys.argv[1:6]
 block = begin + "\n" + open(template).read().rstrip() + "\n" + end + "\n"
 old = open(agents).read() if os.path.exists(agents) else ""
 if begin in old and end in old:
@@ -116,8 +116,16 @@ else:
 if new != old:
     if old:
         shutil.copyfile(agents, agents + ".bak." + time.strftime("%Y%m%dT%H%M%S"))
-    with open(agents, "w") as f:
-        f.write(new)
+    try:
+        with open(agents, "w") as f:
+            f.write(new)
+    except OSError as e:
+        # Some harnesses protect AGENTS.md from script writes; hand the block
+        # to the agent/user to append with file tools instead of half-failing.
+        with open(pending, "w") as f:
+            f.write(block)
+        print(f"WARNING: could not write {agents} ({e}); append {pending} to it, then re-run verify")
+        raise SystemExit(0)
     print("AGENTS.md block written (backup saved)" if old else "AGENTS.md created with adapter block")
 else:
     print("AGENTS.md block already current")

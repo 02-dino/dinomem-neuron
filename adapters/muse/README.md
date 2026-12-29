@@ -43,7 +43,10 @@ bash adapters/muse/uninstall.sh [--muse-home DIR] [--dry-run]
 ```
 
 Uninstall removes the wrapper skills, config, and AGENTS.md block. It never
-touches workspace data or MEMORY.md.
+touches workspace data or MEMORY.md. If AGENTS.md is not script-writable,
+the installer saves the block as `agents-block.pending.md` next to the
+config for the agent/user to append. Verify honors `DINOMEM_SSH_OPTS` for
+non-default SSH identity/known-hosts setups.
 
 ## What gets installed
 

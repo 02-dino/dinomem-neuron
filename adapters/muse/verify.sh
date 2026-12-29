@@ -47,7 +47,7 @@ elif [ "$MODE" = remote ] && [ -n "$TARGET" ]; then
     echo "SKIP remote workspace check"
   else
     HOST="${TARGET%%:*}"; RPATH="${TARGET#*:}"
-    if ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "test -d '$RPATH'" 2>/dev/null; then
+    if ssh -o BatchMode=yes -o ConnectTimeout=10 ${DINOMEM_SSH_OPTS:-} "$HOST" "test -d '$RPATH'" 2>/dev/null; then
       pass "remote workspace reachable"
     else
       fail "remote workspace unreachable: $TARGET"
