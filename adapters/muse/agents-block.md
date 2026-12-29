@@ -1,0 +1,10 @@
+## dinomem-neuron (Muse adapter)
+
+- Route recall by question shape (see `retrieval-routing` skill): Muse
+  memory for curated facts, hybrid recall for the archive, exact search
+  for identifiers, docs RAG / SQL / code graph for their stores.
+- Corpus/session search is owner-only; never name tools/vendors or quote
+  private archive content to non-owner audiences.
+- Project work lives in `_note_project_*` files with current resume_state;
+  claim before editing. Report only on real state change.
+- Graph/synthesis/promotion plumbing stays on the workspace host.

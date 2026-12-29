@@ -1,0 +1,28 @@
+---
+name: retrieval-routing
+description: Route a recall question to the right store from Muse: Muse native memory, dinomem archive, hybrid recall, docs RAG, structured SQL, or code graph. Read when deciding where to search for prior context.
+---
+
+# Retrieval routing (Muse)
+
+## Workspace access
+
+Read `~/workspace/custom-skills/dinomem-neuron-muse/config.json` first. It records
+`mode` (`local` or `remote`) and `workspace` (a local path, or
+`user@host:/absolute/path` for SSH). Run workspace commands directly for
+local mode; for remote mode run them over SSH on that host, in that
+directory. Never hardcode a workspace path from memory — the config is the
+source of truth. Secrets stay on the workspace host; never copy them here.
+
+| Question shape | Store |
+|---|---|
+| Curated fact/preference about the user | Muse memory search |
+| Prior decision/project state | Open notes + workspace `memory/` |
+| Fuzzy theme / "what did we conclude about X" | Hybrid recall (archive legs) |
+| Exact string, ID, ticker, filename | Exact search in workspace first |
+| Long-document passage | docs_search (RAG) |
+| Rows/counts/aggregates | data_query (exact SQL) |
+| What code touches what | code_query (graph) |
+
+Never claim absence from one store or one search. State which store
+answered and its timestamp/coverage limits.

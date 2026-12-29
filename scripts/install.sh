@@ -23,6 +23,50 @@
 #   DINOMEM_BASE_REPO   override base repo URL (default https://github.com/02-dino/dinomem)
 set -euo pipefail
 
+# --- Harness dispatch (--harness openclaw|muse|auto) -------------------------
+# No --harness flag = OpenClaw, exactly as before (backward compatible).
+# --harness muse delegates to adapters/muse/install.sh. --harness auto detects
+# the harness and fails closed when both or neither are present.
+_HARNESS=""; _ARGS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --harness) _HARNESS="${2:-}"; shift 2 ;;
+    --harness=*) _HARNESS="${1#--harness=}"; shift ;;
+    *) _ARGS+=("$1"); shift ;;
+  esac
+done
+if [ -n "$_HARNESS" ]; then
+  _REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  if [ "$_HARNESS" = auto ]; then
+    _HAS_OPENCLAW=0; _HAS_MUSE=0
+    if command -v openclaw >/dev/null 2>&1 || [ -n "${OPENCLAW_WORKSPACE:-}" ] || [ -d "$HOME/.openclaw" ]; then _HAS_OPENCLAW=1; fi
+    if [ -n "${MUSE_HOME:-}" ] || [ -d "$HOME/workspace/custom-skills" ]; then _HAS_MUSE=1; fi
+    if [ "$_HAS_OPENCLAW" = 1 ] && [ "$_HAS_MUSE" = 0 ]; then _HARNESS=openclaw
+    elif [ "$_HAS_MUSE" = 1 ] && [ "$_HAS_OPENCLAW" = 0 ]; then _HARNESS=muse
+    else
+      echo "cannot auto-detect harness (openclaw=$_HAS_OPENCLAW muse=$_HAS_MUSE); pass --harness openclaw or --harness muse explicitly" >&2
+      exit 2
+    fi
+  fi
+  case "$_HARNESS" in
+    openclaw) : ;;  # fall through to the OpenClaw installer below
+    muse)
+      _FWD=(); _i=0
+      while [ "$_i" -lt "${#_ARGS[@]}" ]; do
+        case "${_ARGS[$_i]}" in
+          --workspace|--remote|--muse-home) _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); _i=$((_i+2)) ;;
+          --dry-run|--force) _FWD+=("${_ARGS[$_i]}"); _i=$((_i+1)) ;;
+          *) echo "note: ignoring OpenClaw-only flag for Muse adapter: ${_ARGS[$_i]}" >&2; _i=$((_i+1)) ;;
+        esac
+      done
+      exec bash "$_REPO_DIR/adapters/muse/install.sh" "${_FWD[@]}"
+      ;;
+    *) echo "invalid --harness '$_HARNESS' (want openclaw|muse|auto)" >&2; exit 2 ;;
+  esac
+fi
+set -- "${_ARGS[@]}"
+# --- end harness dispatch -----------------------------------------------------
+
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Shared instance-discovery lib (single-agent / multi-agent / multi-gateway aware).
 # Fallback-safe: if absent or on a non-systemd host, selection returns "default"
