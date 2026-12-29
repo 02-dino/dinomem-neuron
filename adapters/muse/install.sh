@@ -115,7 +115,7 @@ else:
     new = old + ("\n" if old and not old.endswith("\n") else "") + ("\n" if old else "") + block
 if new != old:
     if old:
-        shutil.copy2(agents, agents + ".bak." + time.strftime("%Y%m%dT%H%M%S"))
+        shutil.copyfile(agents, agents + ".bak." + time.strftime("%Y%m%dT%H%M%S"))
     with open(agents, "w") as f:
         f.write(new)
     print("AGENTS.md block written (backup saved)" if old else "AGENTS.md created with adapter block")
