@@ -83,7 +83,10 @@ untouched — they already report usable spread.
   one. Model: `DINOMEM_RERANK_LLM_MODEL` → **cheap tier** (the compaction anchor
   via `procedures/_cheap_model`) → `agents.defaults.model.primary`. Cheap first
   because ordering 8 × 400-char passages is not reasoning, and a default-on
-  fallback across every workspace + cron must not leak primary spend. It is a
+  fallback across every workspace + cron must not leak primary spend. (The
+  compaction anchor is the OpenClaw path; harnesses without a configurable
+  compaction model — e.g. Muse, runtime-managed — resolve the cheap tier on
+  the workspace host instead; see docs/HARNESS.md.) It is a
   BRIDGE: a gateway round-trip measured ~35 s on a loaded box — if it fires on
   every recall, fix the container, not the flag.
   Self-test the whole contract with `python3 tools/_rerank.py --selftest`.

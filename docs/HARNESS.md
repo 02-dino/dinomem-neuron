@@ -70,6 +70,30 @@ harness itself owns that file as generated output (the OpenClaw path,
 where topic-index generation owns it). On every other harness the curated
 memory file is the harness's, and the adapter leaves it byte-identical.
 
+### Optional capabilities
+
+Not every harness exposes every knob. Adapters **declare** support for
+optional capabilities; core must degrade cleanly when one is absent, and
+docs must never imply a harness has a knob it does not.
+
+- **Compaction-model config.** Some harnesses let the user/agent pick a
+  separate (usually cheaper) model for context compaction, distinct from
+  the primary model. Neuron's bulk tiers can anchor on that choice:
+  - **OpenClaw:** supported. `agents.defaults.compaction.model` is the
+    single anchor for the cheap tier (`procedures/_cheap_model.py`), with
+    `DINOMEM_CHEAP_MODEL` as the explicit override. Change the compaction
+    model and every no-reasoning bulk job follows.
+  - **Muse:** **not configurable.** Compaction is runtime-managed; there
+    is no user/agent-settable compaction model vs primary model config,
+    and no compaction anchor to read. Bulk jobs (extraction, review, and
+    neuron's L3/L4 routing) therefore route to workspace-host
+    cheap/reasoning models per neuron's existing model selection (L3 =
+    reasoning tier, L4/bulk = cheap tier via `DINOMEM_CHEAP_MODEL` on the
+    workspace host), never to a Muse compaction setting.
+  - **Generic:** depends on the harness. The adapter declares whether a
+    compaction-model config exists and where; absent a declaration, assume
+    runtime-managed and route bulk work on the workspace host as above.
+
 ## Adapter interface
 
 ```

@@ -62,7 +62,11 @@ never touches workspace data or `MEMORY.md`. Verify honors
 
 ## Non-goals
 
-No Docker or TEI install. No harness config patching. No `MEMORY.md`
+No Docker or TEI install. No harness config patching. Compaction-model
+config is an optional, harness-dependent capability (see
+[docs/HARNESS.md](../../docs/HARNESS.md#optional-capabilities)): if your
+harness exposes one, declare it; otherwise compaction is runtime-managed
+and bulk model routing stays on the workspace host. No `MEMORY.md`
 rewrite — if your harness owns a curated memory file, it stays yours. No
 cron/timer creation. Bulk extraction/review/synthesis stays on the
 workspace host; this adapter is the operator surface, not a second data

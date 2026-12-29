@@ -337,6 +337,14 @@ valid/invalidated check and `generate_topic_index` is mechanical tree assembly �
 neither requests a thinking budget, and both honor `DINOMEM_CHEAP_MODEL` (same
 bulk tier as base). They run cheap by design.
 
+**Compaction anchor is OpenClaw-only.** On OpenClaw, the cheap tier
+auto-links to `agents.defaults.compaction.model` (one anchor; see
+[docs/HARNESS.md](docs/HARNESS.md#optional-capabilities)). Muse has no
+user/agent-configurable compaction model — compaction is runtime-managed —
+so on Muse (and generic harnesses without such a knob) bulk jobs route to
+workspace-host cheap/reasoning models per the tiers above; there is no
+compaction anchor to configure.
+
 The cheap-model lever (`DINOMEM_CHEAP_MODEL`) affects all no-reasoning bulk
 scripts — dinomem base's (`extract_memory`, `memory_review`) **and** neuron's L4
 (`memory_promote`, `generate_topic_index`). Only L3 (`memory_synthesis`,

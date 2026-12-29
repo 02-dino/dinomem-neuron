@@ -73,7 +73,11 @@ non-default SSH identity/known-hosts setups.
 
 ## Non-goals
 
-No Docker or TEI install. No OpenClaw config patching. No MEMORY.md
+No Docker or TEI install. No OpenClaw config patching. No compaction-model
+config — Muse compaction is runtime-managed and not user/agent-configurable
+(unlike OpenClaw's `agents.defaults.compaction.model` anchor); bulk
+extraction/review/synthesis model routing happens on the workspace host.
+No MEMORY.md
 rewrite — Muse owns its curated memory file. No cron creation, and
 never a crontab/systemd timer on the Muse VM. Bulk
 extraction/review/synthesis stays on the workspace host; this adapter is
