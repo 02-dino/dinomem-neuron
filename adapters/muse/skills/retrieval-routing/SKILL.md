@@ -18,11 +18,14 @@ source of truth. Secrets stay on the workspace host; never copy them here.
 |---|---|
 | Curated fact/preference about the user | Muse memory search |
 | Prior decision/project state | Open notes + workspace `memory/` |
-| Fuzzy theme / "what did we conclude about X" | Hybrid recall (archive legs) |
+| Fuzzy theme / "what did we conclude about X" | `tools/hybrid_recall.py` (archive legs) |
 | Exact string, ID, ticker, filename | Exact search in workspace first |
-| Long-document passage | docs_search (RAG) |
-| Rows/counts/aggregates | data_query (exact SQL) |
-| What code touches what | code_query (graph) |
+| Long-document passage | `tools/docs_search.py` (RAG) |
+| Archived conversation | `tools/session_search.py` |
+| Rows/counts/aggregates | `tools/data_query.py` (exact SQL) |
+| What code touches what | `tools/code_query.py` (graph) |
+
+Exact CLI forms and interpreter notes live in the `neuron-tools` skill.
 
 Never claim absence from one store or one search. State which store
 answered and its timestamp/coverage limits.

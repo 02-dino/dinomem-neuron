@@ -15,7 +15,10 @@ directory. Never hardcode a workspace path from memory — the config is the
 source of truth. Secrets stay on the workspace host; never copy them here.
 
 - Ingest long documents through the workspace docs pipeline (RAG store),
-  not by pasting them into memory files.
+  not by pasting them into memory files:
+  `python3 procedures/docs_ingest.py [--file PATH] [--dry-run] [--skip-entity-extraction]`
+  (plain-`python3` tool; over SSH pin the full interpreter path — see the
+  `neuron-tools` skill).
 - Extract durable conclusions as pins/notes only after dedup against
   existing memory; link back to the source document.
 - Curated user facts still go to Muse native memory; document claims are
