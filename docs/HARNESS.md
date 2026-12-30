@@ -6,7 +6,7 @@ base: base owns capture, curation, and recall of memory; neuron owns
 learning over that memory. This document is the adapter contract for the
 neuron layer. It **extends the dinomem base harness spec**
 (`docs/HARNESS.md` in the dinomem repo) — capability contract, flag
-conventions, tiers, and fail-closed detection are defined there and apply
+conventions, and fail-closed detection are defined there and apply
 here unchanged; this file adds only what the neuron layer needs on top.
 Where the two disagree, base wins for shared mechanics and this file wins
 for neuron-specific wiring.
@@ -90,9 +90,11 @@ docs must never imply a harness has a knob it does not.
     cheap/reasoning models per neuron's existing model selection (L3 =
     reasoning tier, L4/bulk = cheap tier via `DINOMEM_CHEAP_MODEL` on the
     workspace host), never to a Muse compaction setting.
-  - **Generic:** depends on the harness. The adapter declares whether a
-    compaction-model config exists and where; absent a declaration, assume
-    runtime-managed and route bulk work on the workspace host as above.
+  - **Claude Code / Codex / Cursor / Hermes / OpenAI Agents SDK / generic:**
+    no compaction-model anchor is declared by these adapters; compaction is
+    treated as runtime-managed (or app-managed, for the SDK) and bulk work
+    routes on the workspace host as above. If a harness exposes a real
+    compaction-model knob, its adapter may declare it here.
 
 ## Adapter interface
 
@@ -112,26 +114,53 @@ Flag conventions (all adapters):
 - `--workspace PATH` | `--remote user@host:/abs/path` — exactly one.
 - `--dry-run`, `--force` everywhere they make sense.
 - Harness-specific location flags as needed (Muse: `--muse-home`;
-  generic: `--target`, `--skills-dir`, `--instructions`).
+  Claude Code: `--claude-home`; Codex: `--codex-home`; Cursor:
+  `--cursor-home`; Hermes: `--hermes-home`; all native adapters also accept
+  `--target`, `--skills-dir`, `--instructions`, and `--user` where a
+  user/global scope exists).
 - Idempotent re-runs; marker block replaced in place, never duplicated;
   backup of the instruction file before first modification.
 - Neuron adapters require the dinomem **base** adapter/config for the same
   harness and warn when it is missing (neuron extends base).
 
-Dispatch: `scripts/install.sh --harness openclaw|muse|generic|auto`.
+Dispatch: `scripts/install.sh --harness
+openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto`
+(aliases: `claude`, `openai-agents`, `agents-sdk`).
 **No flag = OpenClaw**, exactly as before this spec existed.
-`--harness auto` detects OpenClaw vs Muse and **fails closed** when both
-or neither are present. **Generic is never auto-selected** — a generic
-install is always an explicit choice, because its target/skills/
-instruction locations cannot be guessed safely.
+`--harness auto` detects among OpenClaw / Muse / Claude Code / Codex /
+Cursor / Hermes (home dirs, env homes, CLI on PATH) and **fails closed**
+unless exactly one is present. **Generic and openai-agents-sdk are never
+auto-selected** — a generic install's locations cannot be guessed safely,
+and the SDK is a library integration you opt into explicitly. **ChatGPT
+has no local adapter** (no local workspace/shell): `--harness chatgpt`
+fails closed pointing at [adapters/chatgpt/README.md](../adapters/chatgpt/README.md),
+which documents the remote API/MCP bridge. `scripts/uninstall.sh --harness
+<harness>` delegates to the same adapter's uninstaller; no flag keeps the
+OpenClaw uninstall unchanged.
 
-## Support tiers
+## Capability matrix — every harness first-class
 
-| Tier | Harnesses | Meaning |
-|---|---|---|
-| **1 — tested** | OpenClaw, Muse | First-class adapters, exercised by the test suite (`test/muse_adapter_test.sh`, OpenClaw installer path). |
-| **2 — generic** | Claude Code, Codex, Hermes, Cursor-class, any shell-capable agent | Supported via `adapters/generic/` (neutral skills + instruction block). **Not individually certified** per harness. |
-| **3 — spec-only** | Anything else | Implement against this spec + the base spec; no shipped adapter yet. |
+There are no support tiers. Each harness below is first-class with a native
+adapter (or, for ChatGPT, a documented remote surface); the *verification*
+column states honestly how each was exercised.
+
+| Harness | Instruction surface | Skills / tools surface | Native memory | Scheduler | Verification |
+|---|---|---|---|---|---|
+| OpenClaw | `AGENTS.md` block + gateway config | workspace skills + plugins/hooks | `MEMORY.md` (generated; topic index owns it) | installer-registered crons on the host | live-tested |
+| Muse | `AGENTS.md` block | `~/workspace/custom-skills/` | Muse memory (curated, never rewritten) | host-side, documented in `schedules.md` | live-tested |
+| Claude Code | `CLAUDE.md` block (project or `~/.claude/`) | `.claude/skills/` or `~/.claude/skills/` | Claude Code auto memory | host-side, documented | installer-tested |
+| Codex (OpenAI) | `AGENTS.md` block (project or `$CODEX_HOME/`) | `$CODEX_HOME/skills/` (default `~/.codex/skills/`; `.agents/skills` via `--skills-dir`) | Codex memories | host-side, documented | installer-tested |
+| Cursor | `.cursor/rules/dinomem-neuron.mdc` (`alwaysApply: true`) | `.cursor/skills/` or `~/.cursor/skills/` | Cursor Memories | host-side, documented | installer-tested |
+| Hermes | `AGENTS.md` block (auto-loaded context file) | `$HERMES_HOME/skills/dinomem/` (category layout) | `~/.hermes/memories/` (never written) | host-side, documented | installer-tested |
+| OpenAI Agents SDK | `instructions.md` fragment via `memory_instructions()` | Python `@function_tool` tools + `RunHooks` memory hooks | app-owned session/store | host-side, documented | installer-tested |
+| ChatGPT | custom instructions (curated layer) | remote MCP connector / Custom GPT Action you host | ChatGPT memory (never rewritten) | host-side only; ChatGPT triggers none | documented (no local install) |
+| Generic (any shell-capable agent) | instruction-file block (default `AGENTS.md`) | neutral `SKILL.md` skills dir | harness native memory if any | host-side, documented | installer-tested |
+
+*Installer-tested* = temp-dir install / verify / idempotent re-install /
+MEMORY.md-untouched / uninstall / dispatch exercised in
+`test/harness_adapters_test.sh` (plus the muse/generic suites); not yet
+live-certified inside a running instance of that harness. *Live-tested* =
+exercised end-to-end in the maintainers' own running setup.
 
 ## Writing a new adapter
 
@@ -142,6 +171,6 @@ instruction locations cannot be guessed safely.
    differs; keep exact core CLIs identical.
 4. Honor the MEMORY.md rule, owner-only corpus gate, host-side scheduling,
    and single-operator cutover (shadow-run, then disable the old lane).
-5. Add a temp-dir test mirroring `test/generic_adapter_test.sh`:
+5. Add temp-dir tests mirroring `test/harness_adapters_test.sh`:
    dry-run, install, verify, idempotent re-install, MEMORY.md untouched,
-   uninstall, dispatch.
+   config-change `--force` guard, uninstall, dispatch, auto-detection.

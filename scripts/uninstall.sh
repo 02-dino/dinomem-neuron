@@ -17,6 +17,49 @@
 # flags are forwarded to the base uninstaller.
 set -euo pipefail
 
+# --- Harness dispatch: --harness <adapter> delegates to adapters/<h>/uninstall.sh.
+# No flag = OpenClaw uninstall below, unchanged. auto/generic/sdk/chatgpt are
+# never guessed for uninstall: pass the harness you installed with.
+_HARNESS=""; _ARGS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --harness) _HARNESS="${2:-}"; shift 2 ;;
+    --harness=*) _HARNESS="${1#--harness=}"; shift ;;
+    *) _ARGS+=("$1"); shift ;;
+  esac
+done
+case "$_HARNESS" in
+  claude) _HARNESS=claude-code ;;
+  openai-agents|agents-sdk) _HARNESS=openai-agents-sdk ;;
+esac
+if [ -n "$_HARNESS" ]; then
+  _REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  case "$_HARNESS" in
+    openclaw) : ;;
+    muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic)
+      case "$_HARNESS" in
+        muse)    _VALUE_FLAGS=" --muse-home "; _BOOL_FLAGS=" --dry-run " ;;
+        generic) _VALUE_FLAGS=" --target --skills-dir --instructions "; _BOOL_FLAGS=" --dry-run " ;;
+        *)       _VALUE_FLAGS=" --target --skills-dir --instructions --claude-home --codex-home --cursor-home --hermes-home "; _BOOL_FLAGS=" --dry-run --user " ;;
+      esac
+      _FWD=(); _i=0
+      while [ "$_i" -lt "${#_ARGS[@]}" ]; do
+        case "$_VALUE_FLAGS" in *" ${_ARGS[$_i]} "*)
+          _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); _i=$((_i+2)); continue ;;
+        esac
+        case "$_BOOL_FLAGS" in *" ${_ARGS[$_i]} "*)
+          _FWD+=("${_ARGS[$_i]}"); _i=$((_i+1)); continue ;;
+        esac
+        echo "note: ignoring OpenClaw-only flag for $_HARNESS adapter: ${_ARGS[$_i]}" >&2; _i=$((_i+1))
+      done
+      exec bash "$_REPO_DIR/adapters/$_HARNESS/uninstall.sh" "${_FWD[@]}"
+      ;;
+    chatgpt) echo "ChatGPT has no local adapter to uninstall; remove the remote bridge you host (adapters/chatgpt/README.md)" >&2; exit 2 ;;
+    *) echo "invalid --harness '$_HARNESS' (want openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic)" >&2; exit 2 ;;
+  esac
+fi
+set -- "${_ARGS[@]}"
+
 WS="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}"
 AGENT_ID=""
 PURGE=0

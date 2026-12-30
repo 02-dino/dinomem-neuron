@@ -1,12 +1,13 @@
 # dinomem-neuron on any shell-capable agent (generic adapter)
 
-Tier 2 support (see [docs/HARNESS.md](../../docs/HARNESS.md)): harness-neutral
-wrapper skills, config, and an instruction-file block that let any agent
-that can run shell commands — Claude Code, Codex, Hermes, Cursor-class
-tools, and similar — operate an existing dinomem-neuron workspace, local or
-remote over SSH, while the memory data plane (archive, indexes, embedding
-services, bulk jobs) stays where it already runs. These harnesses are
-supported *via* this generic adapter; they are not individually certified.
+First-class like every other adapter (see
+[docs/HARNESS.md](../../docs/HARNESS.md)): harness-neutral wrapper skills,
+config, and an instruction-file block that let any agent that can run shell
+commands operate an existing dinomem-neuron workspace, local or remote over
+SSH, while the memory data plane (archive, indexes, embedding services,
+bulk jobs) stays where it already runs. Claude Code, Codex, Cursor, Hermes,
+and the OpenAI Agents SDK have their own native adapters; this generic
+adapter is for every other shell-capable harness.
 
 ## Prerequisites
 

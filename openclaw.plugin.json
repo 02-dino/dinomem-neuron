@@ -1,8 +1,8 @@
 {
   "name": "dinomem-neuron",
   "displayName": "dinomem-neuron \u2014 Harness-Agnostic Agent Memory (Neuron Layer)",
-  "version": "1.39.1",
-  "description": "Harness-agnostic self-improving memory layer for AI agents, on dinomem base. Adds L2 graph linking, L3 synthesis, L4 promotion, contradiction detection, topic indexing, RAG for long docs, and structured-data (exact SQL over CSV/JSON/Parquet). OpenClaw & Muse first-class, generic adapter for any shell-capable agent. Requires dinomem base. This manifest is the OpenClaw plugin entry point; other harnesses install via adapters/ (see docs/HARNESS.md).",
+  "version": "1.40.0",
+  "description": "Harness-agnostic self-improving memory layer for AI agents, on dinomem base. Adds L2 graph linking, L3 synthesis, L4 promotion, contradiction detection, topic indexing, RAG for long docs, and structured-data (exact SQL over CSV/JSON/Parquet). Every harness first-class natively: OpenClaw, Muse, Claude Code, Codex, Cursor, Hermes, OpenAI Agents SDK, ChatGPT via remote API/MCP, generic adapter for any other shell-capable agent. Requires dinomem base. This manifest is the OpenClaw plugin entry point; other harnesses install via adapters/ (see docs/HARNESS.md).",
   "author": "dino",
   "homepage": "https://github.com/02-dino/dinomem-neuron",
   "license": "Commercial",
@@ -21,7 +21,14 @@
     "sql",
     "duckdb",
     "csv",
-    "generic-adapter"
+    "generic-adapter",
+    "codex",
+    "openai",
+    "openai-agents-sdk",
+    "chatgpt",
+    "cursor",
+    "hermes",
+    "mcp"
   ],
   "requires": {
     "openclaw": ">=2026.1.0",

@@ -23,7 +23,7 @@ bash scripts/install.sh --harness muse --remote user@host:/path/to/workspace
 # Muse, local workspace
 bash scripts/install.sh --harness muse --workspace /path/to/workspace
 
-# Auto-detect (fails closed if both or neither harness is detected)
+# Auto-detect (fails closed unless exactly one harness is detected)
 bash scripts/install.sh --harness auto --remote user@host:/path/to/workspace
 
 # No --harness flag = OpenClaw install, exactly as before

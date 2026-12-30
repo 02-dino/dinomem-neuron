@@ -2,14 +2,21 @@
 
 > The learning layer on top of [dinomem](https://github.com/02-dino/dinomem), for any agent harness. On a daily schedule it finds patterns across everything you've told your agent, promotes the stable ones into permanent knowledge, and keeps them present every turn — so your agent connects January's decision to November's pattern, without touching model weights.
 
-**OpenClaw and Muse are first-class (Tier 1, tested).** Any other shell-capable agent — Claude Code, Codex, Hermes, Cursor-class tools — is supported via the generic adapter (Tier 2, not individually certified). The core (graph, synthesis, promotion, RAG, structured SQL, code graph) is harness-independent; adapters wire a harness to the workspace. See [docs/HARNESS.md](docs/HARNESS.md) for the adapter spec and [adapters/README.md](adapters/README.md) to choose one.
+**Every harness is first-class, natively** — OpenClaw, Muse, Claude Code, Codex, Cursor, Hermes, and the OpenAI Agents SDK each get a native adapter (their own instruction surface, skills location, and conventions), ChatGPT connects via a documented remote API/MCP bridge, and any other shell-capable agent uses the generic adapter. No tiers. The core (graph, synthesis, promotion, RAG, structured SQL, code graph) is harness-independent; adapters wire a harness to the workspace. See [docs/HARNESS.md](docs/HARNESS.md) for the adapter spec and capability matrix, and [adapters/README.md](adapters/README.md) to choose one.
 
-| Tier | Harness | How |
-|---|---|---|
-| 1 — tested | OpenClaw | `bash scripts/install.sh` (no flag, as always) |
-| 1 — tested | Muse | `--harness muse` ([adapters/muse](adapters/muse/README.md)) |
-| 2 — generic | Claude Code, Codex, Hermes, Cursor-class, any shell-capable agent | `--harness generic` ([adapters/generic](adapters/generic/README.md)) |
-| 3 — spec-only | anything else | write an adapter against [docs/HARNESS.md](docs/HARNESS.md) |
+| Harness | Native surface | Install | Verification |
+|---|---|---|---|
+| OpenClaw | gateway config, hooks, crons, `MEMORY.md` | `bash scripts/install.sh` (no flag, as always) | live-tested |
+| Muse | `AGENTS.md` block + `~/workspace/custom-skills/` | `--harness muse` ([adapters/muse](adapters/muse/README.md)) | live-tested |
+| Claude Code | `CLAUDE.md` block + `.claude/skills/` (or `~/.claude/` with `--user`) | `--harness claude-code` ([adapters/claude-code](adapters/claude-code/README.md)) | installer-tested |
+| Codex (OpenAI) | `AGENTS.md` block + `~/.codex/skills/` | `--harness codex` ([adapters/codex](adapters/codex/README.md)) | installer-tested |
+| Cursor | `.cursor/rules/dinomem-neuron.mdc` (`alwaysApply`) + `.cursor/skills/` | `--harness cursor` ([adapters/cursor](adapters/cursor/README.md)) | installer-tested |
+| Hermes | `AGENTS.md` block + `~/.hermes/skills/dinomem/` | `--harness hermes` ([adapters/hermes](adapters/hermes/README.md)) | installer-tested |
+| OpenAI Agents SDK | Python `@function_tool` tools + `RunHooks` memory hooks + instructions fragment | `--harness openai-agents-sdk` ([adapters/openai-agents-sdk](adapters/openai-agents-sdk/README.md)) | installer-tested |
+| ChatGPT | remote API / MCP bridge you host (no local workspace) | documented only ([adapters/chatgpt](adapters/chatgpt/README.md)) | documented |
+| Any other shell-capable agent | instruction-file block + neutral skills | `--harness generic` ([adapters/generic](adapters/generic/README.md)) | installer-tested |
+
+*Verification* is stated honestly: OpenClaw and Muse are live-tested by the maintainers; the other native adapters are installer-tested (temp-dir install/verify/idempotent/uninstall in the test suite) but not yet live-certified inside each harness; ChatGPT is documented (there is no local install to test).
 
 Once a day, it builds a graph of how your memories relate, clusters them, and runs synthesis — an LLM pass that finds patterns across everything you've ever told your agent. Insights are rigorously evaluated before being promoted to permanent knowledge. And it's injected every turn, so those insights actually influence behavior.
 
@@ -111,10 +118,12 @@ The authority-scope gate is **inherited from base** — full mechanics, the peer
 
 Pick your harness first. dinomem base must be installed for the same
 harness before neuron (neuron extends base). No `--harness` flag keeps the
-original OpenClaw install, unchanged; `--harness auto` detects OpenClaw vs
-Muse and fails closed on ambiguity; generic is always explicit.
+original OpenClaw install, unchanged; `--harness auto` detects among
+OpenClaw / Muse / Claude Code / Codex / Cursor / Hermes and fails closed
+unless exactly one is present; generic and the OpenAI Agents SDK are always
+explicit, and ChatGPT is remote-only (no local install).
 
-### OpenClaw (Tier 1)
+### OpenClaw
 
 **Step 1 — dinomem must be installed first**
 ```bash
@@ -157,7 +166,7 @@ python3 ~/.openclaw/workspace-myagent/procedures/memory_synthesis.py
 
 > Don't know your agent ID? Run `openclaw agents list` — it shows all agents and their workspace paths.
 
-### Muse (Tier 1)
+### Muse
 
 Wrapper skills + config + an AGENTS.md block that operate an existing
 dinomem-neuron workspace (local or over SSH) from Muse, with the data
@@ -165,29 +174,100 @@ plane left where it runs:
 
 ```bash
 bash dinomem-neuron/scripts/install.sh --harness muse --remote user@host:/path/to/workspace
-# or: --harness auto   (detects OpenClaw vs Muse; fails closed if ambiguous)
+# or: --harness auto   (detects your harness; fails closed unless exactly one)
 ```
 
 See [adapters/muse/README.md](adapters/muse/README.md) for install,
 verify, uninstall, and the mechanism mapping.
 
-### Any other shell-capable agent (Tier 2, generic)
+### Claude Code
 
-Claude Code, Codex, Hermes, Cursor-class tools, and similar: harness-neutral
-wrapper skills + config + a marker block in your instruction file
-(default `AGENTS.md`). Supported via the generic adapter, not individually
-certified per harness:
+Native `CLAUDE.md` block + `.claude/skills/` in the project (`--user` for
+`~/.claude/CLAUDE.md` + `~/.claude/skills/`):
+
+```bash
+bash dinomem-neuron/scripts/install.sh --harness claude-code \
+  --remote user@host:/path/to/workspace --target .
+```
+
+See [adapters/claude-code/README.md](adapters/claude-code/README.md).
+
+### Codex (OpenAI)
+
+Native `AGENTS.md` block in the project + skills in `~/.codex/skills/`
+(`$CODEX_HOME/skills`; `--skills-dir .agents/skills` for the currently
+documented project location):
+
+```bash
+bash dinomem-neuron/scripts/install.sh --harness codex \
+  --remote user@host:/path/to/workspace --target .
+```
+
+See [adapters/codex/README.md](adapters/codex/README.md).
+
+### Cursor
+
+Native always-apply project rule `.cursor/rules/dinomem-neuron.mdc` +
+`.cursor/skills/`:
+
+```bash
+bash dinomem-neuron/scripts/install.sh --harness cursor \
+  --remote user@host:/path/to/workspace --target .
+```
+
+See [adapters/cursor/README.md](adapters/cursor/README.md).
+
+### Hermes
+
+Native `AGENTS.md` block (auto-loaded context file) + category skills in
+`~/.hermes/skills/dinomem/` (`$HERMES_HOME` honored):
+
+```bash
+bash dinomem-neuron/scripts/install.sh --harness hermes \
+  --remote user@host:/path/to/workspace --target .
+```
+
+See [adapters/hermes/README.md](adapters/hermes/README.md).
+
+### OpenAI Agents SDK
+
+A Python integration for your own app: `@function_tool` wrappers over the
+exact neuron CLIs, `RunHooks` memory hooks, an instructions fragment, and a
+runnable example agent. Corpus/session tools are owner-gated by an
+application-set env var the model cannot reach:
+
+```bash
+bash dinomem-neuron/scripts/install.sh --harness openai-agents-sdk \
+  --remote user@host:/path/to/workspace --target .
+pip install openai-agents
+DINOMEM_NEURON_OWNER_LANE=1 OPENAI_API_KEY=... \
+  python3 dinomem-neuron-openai-agents-sdk/example_agent.py "what did we conclude?"
+```
+
+See [adapters/openai-agents-sdk/README.md](adapters/openai-agents-sdk/README.md).
+
+### ChatGPT (remote API / MCP only)
+
+ChatGPT has no local workspace or shell, so there is no local install —
+`--harness chatgpt` fails closed with a pointer. Host an authenticated MCP
+connector or Custom GPT Action on the workspace host exposing the read-only
+neuron tools. See [adapters/chatgpt/README.md](adapters/chatgpt/README.md).
+
+### Any other shell-capable agent (generic)
+
+Harness-neutral wrapper skills + config + a marker block in your instruction
+file (default `AGENTS.md`), first-class like every other adapter:
 
 ```bash
 bash dinomem-neuron/scripts/install.sh --harness generic \
   --remote user@host:/path/to/workspace --target .
 # local workspace: --workspace /path/to/workspace
-# customize: --skills-dir DIR --instructions FILE (e.g. CLAUDE.md)
+# customize: --skills-dir DIR --instructions FILE
 ```
 
 See [adapters/generic/README.md](adapters/generic/README.md). Writing an
 adapter for a new harness: [docs/HARNESS.md](docs/HARNESS.md) +
-[adapters/README.md](adapters/README.md).
+[adapters/README.md](adapters/README.md) + [CONTRIBUTING.md](CONTRIBUTING.md).
 
 That's it. Host-side schedules handle everything from here (see each
 adapter's `schedules.md`; installers create no cron jobs on non-OpenClaw
@@ -207,6 +287,9 @@ harnesses).
 
 - [ ] OpenClaw: gateway + agent workspace (the installer wires config, hooks, and crons; restart the gateway after).
 - [ ] Muse: custom skills support; an existing workspace, local or over SSH. No Docker/TEI, config patching, or MEMORY.md rewrite.
+- [ ] Claude Code / Codex / Cursor / Hermes: the harness installed; an existing workspace, local or over SSH. Native adapter each — no Docker/TEI, no harness config patching beyond the instruction block/rule, no MEMORY.md rewrite.
+- [ ] OpenAI Agents SDK: Python 3.10+ app; `pip install openai-agents` to run the example (the tools module itself is stdlib-only).
+- [ ] ChatGPT: a host you control for the authenticated MCP/API bridge; nothing installs locally.
 - [ ] Generic: an agent that reads an instruction file and can run shell commands; an existing workspace, local or over SSH.
 - [ ] **Python packages for the KB search tools** — `langchain-chroma`, `langchain-huggingface`, `langchain-core`. The neuron installer **auto-installs these** (3× retry + `--break-system-packages` fallback) and hard-verifies the imports afterward. They are **required for `docs_search` + `session_search`** (RAG over docs + archived-session recall) and their ingest procedures — those tools error at startup without them. They are **not** required for core `memory_search`/`memory_get` (TEI/HTTP-only) or `graph_search` (stdlib). If auto-install fails on a locked-down box, the installer prints a prominent fix line: `pip install langchain-chroma langchain-huggingface langchain-core` (add `--break-system-packages` if pip complains), then re-run.
 
@@ -597,7 +680,7 @@ python3 benchmark/run_all.py --source . \
 
 ## Cron schedule (OpenClaw host; other harnesses: adapter `schedules.md`)
 
-On OpenClaw these lanes are registered by the installer. On Muse/generic, the same judgment jobs (advancer/improver/deleter/daily review) run from host-side crontab/systemd on the workspace host — never ephemeral harness timers — per each adapter's `schedules.md`.
+On OpenClaw these lanes are registered by the installer. On every non-OpenClaw harness, the same judgment jobs (advancer/improver/deleter/daily review) run from host-side crontab/systemd on the workspace host — never ephemeral harness timers — per each adapter's `schedules.md`.
 
 | Time | Script | What runs |
 |------|--------|-----------|
@@ -631,7 +714,7 @@ On OpenClaw these lanes are registered by the installer. On Muse/generic, the sa
 
 ## Install options (OpenClaw path; adapter flags in each adapter README)
 
-`--harness openclaw|muse|generic|auto` selects the harness (no flag = OpenClaw). The flags below are the OpenClaw installer's.
+`--harness openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto` selects the harness (no flag = OpenClaw; `chatgpt` is remote-only and fails closed with a pointer). The flags below are the OpenClaw installer's.
 
 | Flag | Default | Description |
 |------|---------|-------------|
@@ -752,7 +835,7 @@ Yes — RAG is fully independent. Just tell your agent — it handles ingestion 
 Graph JSON: small. Synthesis files: minimal text. Docs vector DB: ~1–2MB per 1000 chunks.
 
 **Does it work with any agent harness?**
-OpenClaw and Muse are first-class/tested; any shell-capable agent (Claude Code, Codex, Hermes, Cursor-class) works via the generic adapter; anything else can implement the [adapter spec](docs/HARNESS.md). No agent-specific logic in core.
+Every harness is first-class natively: OpenClaw and Muse (live-tested), Claude Code, Codex, Cursor, Hermes, and the OpenAI Agents SDK (native adapters, installer-tested), ChatGPT via a documented remote API/MCP bridge, and any other shell-capable agent via the generic adapter. Anything else can implement the [adapter spec](docs/HARNESS.md). No agent-specific logic in core.
 
 ---
 
@@ -762,7 +845,7 @@ OpenClaw:
 ```bash
 bash dinomem-neuron/scripts/update.sh --workspace ~/.openclaw/workspace-myagent
 ```
-Muse/generic: pull the repo and re-run your adapter install (idempotent).
+Non-OpenClaw harnesses: pull the repo and re-run your adapter install (idempotent), or `bash scripts/update.sh --harness <harness> ...`.
 
 ## Uninstall
 
@@ -770,8 +853,8 @@ OpenClaw:
 ```bash
 bash dinomem-neuron/scripts/uninstall.sh --workspace ~/.openclaw/workspace-myagent
 ```
-Muse: `bash adapters/muse/uninstall.sh`. Generic:
-`bash adapters/generic/uninstall.sh --target <dir>`. Adapter uninstalls
+Any adapter: `bash scripts/uninstall.sh --harness <harness> --target <dir>`
+(or `bash adapters/<harness>/uninstall.sh` directly). Adapter uninstalls
 remove skills/config/instruction block only, never workspace data.
 
 The OpenClaw uninstall removes neuron cron jobs only. dinomem base config is untouched.

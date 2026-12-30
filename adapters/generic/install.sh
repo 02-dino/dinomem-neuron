@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# dinomem-neuron generic adapter installer (Tier 2: any shell-capable agent
-# harness — Claude Code, Codex, Hermes, Cursor-class, ...; not individually
-# certified per harness, see docs/HARNESS.md).
+# dinomem-neuron generic adapter installer (first-class adapter for any
+# shell-capable agent harness without a native adapter; see docs/HARNESS.md).
 # Installs harness-neutral wrapper skills + config + a marker-bounded block in
 # your instruction file, pointing at an existing dinomem-neuron workspace
 # (local path or SSH remote). It does NOT install Docker/TEI, patch any

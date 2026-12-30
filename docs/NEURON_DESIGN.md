@@ -1,6 +1,6 @@
 # dinomem-neuron — Architecture
 
-> This document explains how neuron works internally. The core described here is harness-agnostic; how a given agent harness wires into it is the adapter contract in [HARNESS.md](HARNESS.md) (OpenClaw + Muse first-class, generic adapter for any shell-capable agent).
+> This document explains how neuron works internally. The core described here is harness-agnostic; how a given agent harness wires into it is the adapter contract in [HARNESS.md](HARNESS.md) (every harness first-class natively: OpenClaw, Muse, Claude Code, Codex, Cursor, Hermes, OpenAI Agents SDK, ChatGPT via remote API/MCP, generic for any other shell-capable agent).
 > It is published to support independent evaluation — you do not need to read the source code to understand the system.
 
 ---

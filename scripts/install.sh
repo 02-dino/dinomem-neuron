@@ -23,12 +23,15 @@
 #   DINOMEM_BASE_REPO   override base repo URL (default https://github.com/02-dino/dinomem)
 set -euo pipefail
 
-# --- Harness dispatch (--harness openclaw|muse|generic|auto) ------------------
+# --- Harness dispatch ---------------------------------------------------------
+# Every harness is first-class with a native adapter (docs/HARNESS.md):
+#   --harness openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto
 # No --harness flag = OpenClaw, exactly as before (backward compatible).
-# --harness muse delegates to adapters/muse/install.sh; --harness generic
-# delegates to adapters/generic/install.sh (Tier 2, any shell-capable agent;
-# see docs/HARNESS.md). --harness auto detects OpenClaw vs Muse and fails
-# closed when both or neither are present; generic is never auto-selected.
+# --harness auto detects among openclaw/muse/claude-code/codex/cursor/hermes
+# and fails closed unless exactly one is present. generic and
+# openai-agents-sdk are never auto-selected (explicit choice / library
+# integration); chatgpt has no local adapter (remote API/MCP only,
+# adapters/chatgpt/README.md) and fails closed with a pointer.
 _HARNESS=""; _ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -37,44 +40,54 @@ while [ $# -gt 0 ]; do
     *) _ARGS+=("$1"); shift ;;
   esac
 done
+case "$_HARNESS" in
+  claude) _HARNESS=claude-code ;;
+  openai-agents|agents-sdk) _HARNESS=openai-agents-sdk ;;
+esac
 if [ -n "$_HARNESS" ]; then
   _REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  if [ "$_HARNESS" = chatgpt ]; then
+    echo "ChatGPT has no local adapter (no local workspace/shell); it connects via a remote API/MCP bridge you host — see adapters/chatgpt/README.md" >&2
+    exit 2
+  fi
   if [ "$_HARNESS" = auto ]; then
-    _HAS_OPENCLAW=0; _HAS_MUSE=0
-    if command -v openclaw >/dev/null 2>&1 || [ -n "${OPENCLAW_WORKSPACE:-}" ] || [ -d "$HOME/.openclaw" ]; then _HAS_OPENCLAW=1; fi
-    if [ -n "${MUSE_HOME:-}" ] || [ -d "$HOME/workspace/custom-skills" ]; then _HAS_MUSE=1; fi
-    if [ "$_HAS_OPENCLAW" = 1 ] && [ "$_HAS_MUSE" = 0 ]; then _HARNESS=openclaw
-    elif [ "$_HAS_MUSE" = 1 ] && [ "$_HAS_OPENCLAW" = 0 ]; then _HARNESS=muse
+    _DETECTED=""
+    if command -v openclaw >/dev/null 2>&1 || [ -n "${OPENCLAW_WORKSPACE:-}" ] || [ -d "$HOME/.openclaw" ]; then _DETECTED="$_DETECTED openclaw"; fi
+    if [ -n "${MUSE_HOME:-}" ] || [ -d "$HOME/workspace/custom-skills" ]; then _DETECTED="$_DETECTED muse"; fi
+    if [ -n "${CLAUDE_HOME:-}" ] || [ -d "$HOME/.claude" ] || command -v claude >/dev/null 2>&1; then _DETECTED="$_DETECTED claude-code"; fi
+    if [ -n "${CODEX_HOME:-}" ] || [ -d "$HOME/.codex" ] || command -v codex >/dev/null 2>&1; then _DETECTED="$_DETECTED codex"; fi
+    if [ -d "$HOME/.cursor" ] || command -v cursor >/dev/null 2>&1; then _DETECTED="$_DETECTED cursor"; fi
+    if [ -n "${HERMES_HOME:-}" ] || [ -d "$HOME/.hermes" ] || command -v hermes >/dev/null 2>&1; then _DETECTED="$_DETECTED hermes"; fi
+    # shellcheck disable=SC2086
+    set -- $_DETECTED
+    if [ $# -eq 1 ]; then
+      _HARNESS="$1"
     else
-      echo "cannot auto-detect harness (openclaw=$_HAS_OPENCLAW muse=$_HAS_MUSE); pass --harness openclaw, --harness muse, or --harness generic explicitly" >&2
+      echo "cannot auto-detect harness (detected:${_DETECTED:- none}); pass --harness explicitly (openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic)" >&2
       exit 2
     fi
   fi
   case "$_HARNESS" in
     openclaw) : ;;  # fall through to the OpenClaw installer below
-    muse)
+    muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic)
+      case "$_HARNESS" in
+        muse)    _VALUE_FLAGS=" --workspace --remote --muse-home "; _BOOL_FLAGS=" --dry-run --force " ;;
+        generic) _VALUE_FLAGS=" --workspace --remote --target --skills-dir --instructions "; _BOOL_FLAGS=" --dry-run --force " ;;
+        *)       _VALUE_FLAGS=" --workspace --remote --target --skills-dir --instructions --claude-home --codex-home --cursor-home --hermes-home "; _BOOL_FLAGS=" --dry-run --force --user " ;;
+      esac
       _FWD=(); _i=0
       while [ "$_i" -lt "${#_ARGS[@]}" ]; do
-        case "${_ARGS[$_i]}" in
-          --workspace|--remote|--muse-home) _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); _i=$((_i+2)) ;;
-          --dry-run|--force) _FWD+=("${_ARGS[$_i]}"); _i=$((_i+1)) ;;
-          *) echo "note: ignoring OpenClaw-only flag for Muse adapter: ${_ARGS[$_i]}" >&2; _i=$((_i+1)) ;;
+        case "$_VALUE_FLAGS" in *" ${_ARGS[$_i]} "*)
+          _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); _i=$((_i+2)); continue ;;
         esac
-      done
-      exec bash "$_REPO_DIR/adapters/muse/install.sh" "${_FWD[@]}"
-      ;;
-    generic)
-      _FWD=(); _i=0
-      while [ "$_i" -lt "${#_ARGS[@]}" ]; do
-        case "${_ARGS[$_i]}" in
-          --workspace|--remote|--target|--skills-dir|--instructions) _FWD+=("${_ARGS[$_i]}" "${_ARGS[$((_i+1))]:-}"); _i=$((_i+2)) ;;
-          --dry-run|--force) _FWD+=("${_ARGS[$_i]}"); _i=$((_i+1)) ;;
-          *) echo "note: ignoring OpenClaw-only flag for generic adapter: ${_ARGS[$_i]}" >&2; _i=$((_i+1)) ;;
+        case "$_BOOL_FLAGS" in *" ${_ARGS[$_i]} "*)
+          _FWD+=("${_ARGS[$_i]}"); _i=$((_i+1)); continue ;;
         esac
+        echo "note: ignoring OpenClaw-only flag for $_HARNESS adapter: ${_ARGS[$_i]}" >&2; _i=$((_i+1))
       done
-      exec bash "$_REPO_DIR/adapters/generic/install.sh" "${_FWD[@]}"
+      exec bash "$_REPO_DIR/adapters/$_HARNESS/install.sh" "${_FWD[@]}"
       ;;
-    *) echo "invalid --harness '$_HARNESS' (want openclaw|muse|generic|auto)" >&2; exit 2 ;;
+    *) echo "invalid --harness '$_HARNESS' (want openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto)" >&2; exit 2 ;;
   esac
 fi
 set -- "${_ARGS[@]}"
