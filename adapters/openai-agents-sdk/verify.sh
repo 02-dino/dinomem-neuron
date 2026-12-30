@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dinomem-neuron OpenAI Agents SDK adapter — first-class native adapter.
+# dinomem-neuron OpenAI Agents SDK adapter verifier.
 # Thin wrapper: shared logic in adapters/_common.sh (idempotent, marker-bounded
 # instruction block with backup, config backup on change, MEMORY.md untouched,
 # no cron jobs created). See adapters/openai-agents-sdk/README.md.

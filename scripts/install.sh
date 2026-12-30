@@ -3767,7 +3767,7 @@ DINOMEM_BODY=$(cat <<'DINOMEM_NEURON_AGENTS_BODY'
     # hybrid_recall fuses docs_search + session_search + graph_search + code_query +
     # memory_native (reads the SAME OpenClaw memory index DIRECTLY, so recall survives a
     # memory_search outage and needs no --external-hits). Passing native memory_search hits
-    # via --external-hits still works and is additive, but is no longer required.
+    # via --external-hits is optional and additive.
     # M3 natural-language query rule applies (avoid code identifiers/exact strings).
 
 ## recursive_search_routing

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared implementation for dinomem-neuron first-class harness adapters.
+# Shared implementation for dinomem-neuron harness adapters.
 # Each adapters/<harness>/{install,verify,uninstall}.sh sets HARNESS, DISPLAY,
 # HOME_FLAG/HOME_DEFAULT, SKILLS_TEMPLATE, INSTR_TEMPLATE (placeholders
 # {target} {home} {skills}; optional *_USER variants for --user scope,

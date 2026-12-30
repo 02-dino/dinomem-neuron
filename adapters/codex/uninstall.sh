@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dinomem-neuron Codex adapter — first-class native adapter.
+# dinomem-neuron Codex adapter uninstaller.
 # Thin wrapper: shared logic in adapters/_common.sh (idempotent, marker-bounded
 # instruction block with backup, config backup on change, MEMORY.md untouched,
 # no cron jobs created). See adapters/codex/README.md.
