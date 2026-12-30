@@ -1,9 +1,9 @@
 # dinomem-neuron with ChatGPT — remote API / MCP only
 
-ChatGPT is a **first-class documented surface, not a local adapter**: it has
+ChatGPT connects through a remote bridge; there is no local adapter. It has
 no local workspace, no shell, and no skills directory on your machine, so
-there is nothing to install locally and `--harness chatgpt` intentionally
-fails closed pointing here. The neuron workspace stays on your host; ChatGPT
+there is nothing to install locally and `--harness chatgpt` fails closed
+pointing here. The neuron workspace stays on your host; ChatGPT
 reaches it only through a remote bridge **you** host and authenticate.
 
 ## The two supported bridges

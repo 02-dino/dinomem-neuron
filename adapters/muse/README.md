@@ -26,7 +26,7 @@ bash scripts/install.sh --harness muse --workspace /path/to/workspace
 # Auto-detect (fails closed unless exactly one harness is detected)
 bash scripts/install.sh --harness auto --remote user@host:/path/to/workspace
 
-# No --harness flag = OpenClaw install, exactly as before
+# No --harness flag = OpenClaw install
 bash scripts/install.sh --workspace ~/.openclaw/workspace-myagent --agent-id myagent
 ```
 
@@ -68,8 +68,8 @@ non-default SSH identity/known-hosts setups.
 | Open-notes bootstrap hook | Cold-start rule in the AGENTS.md block |
 | Session extraction cron | Muse native memory upkeep; bulk extraction stays on workspace host |
 | Gateway/agent crons (judgment) | Host-side triggers on the workspace host, Muse supervising over SSH (see schedules.md), cut over per job |
-| System crontab plumbing | Unchanged, on the workspace host |
-| TEI / vector stores | Unchanged, on the workspace host |
+| System crontab plumbing | On the workspace host |
+| TEI / vector stores | On the workspace host |
 
 ## Non-goals
 

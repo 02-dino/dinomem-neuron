@@ -1,6 +1,6 @@
 # dinomem-neuron on Codex
 
-First-class native adapter (see [docs/HARNESS.md](../../docs/HARNESS.md)):
+Native adapter (see [docs/HARNESS.md](../../docs/HARNESS.md)):
 wrapper skills, config, and a marker-bounded instruction block that let
 Codex operate an existing dinomem-neuron workspace — local, or
 remote over SSH — while the memory data plane (archive, indexes, embedding

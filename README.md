@@ -2,21 +2,9 @@
 
 > The learning layer on top of [dinomem](https://github.com/02-dino/dinomem), for any agent harness. On a daily schedule it finds patterns across everything you've told your agent, promotes the stable ones into permanent knowledge, and keeps them present every turn — so your agent connects January's decision to November's pattern, without touching model weights.
 
-**Every harness is first-class, natively** — OpenClaw, Muse, Claude Code, Codex, Cursor, Hermes, and the OpenAI Agents SDK each get a native adapter (their own instruction surface, skills location, and conventions), ChatGPT connects via a documented remote API/MCP bridge, and any other shell-capable agent uses the generic adapter. No tiers. The core (graph, synthesis, promotion, RAG, structured SQL, code graph) is harness-independent; adapters wire a harness to the workspace. See [docs/HARNESS.md](docs/HARNESS.md) for the adapter spec and capability matrix, and [adapters/README.md](adapters/README.md) to choose one.
+**Supported harnesses:** OpenClaw, Muse, Claude Code, Codex, Cursor, Hermes, and the OpenAI Agents SDK, each with a native adapter (its own instruction surface, skills location, and conventions); any other shell-capable agent uses the generic adapter. ChatGPT is remote-only: it connects through an authenticated API/MCP bridge you host, with no local install. The core (graph, synthesis, promotion, RAG, structured SQL, code graph) is harness-independent; adapters wire a harness to the workspace. Install commands per harness: [adapters/README.md](adapters/README.md). Adapter spec and capability matrix: [docs/HARNESS.md](docs/HARNESS.md).
 
-| Harness | Native surface | Install | Verification |
-|---|---|---|---|
-| OpenClaw | gateway config, hooks, crons, `MEMORY.md` | `bash scripts/install.sh` (no flag, as always) | live-tested |
-| Muse | `AGENTS.md` block + `~/workspace/custom-skills/` | `--harness muse` ([adapters/muse](adapters/muse/README.md)) | live-tested |
-| Claude Code | `CLAUDE.md` block + `.claude/skills/` (or `~/.claude/` with `--user`) | `--harness claude-code` ([adapters/claude-code](adapters/claude-code/README.md)) | installer-tested |
-| Codex (OpenAI) | `AGENTS.md` block + `~/.codex/skills/` | `--harness codex` ([adapters/codex](adapters/codex/README.md)) | installer-tested |
-| Cursor | `.cursor/rules/dinomem-neuron.mdc` (`alwaysApply`) + `.cursor/skills/` | `--harness cursor` ([adapters/cursor](adapters/cursor/README.md)) | installer-tested |
-| Hermes | `AGENTS.md` block + `~/.hermes/skills/dinomem/` | `--harness hermes` ([adapters/hermes](adapters/hermes/README.md)) | installer-tested |
-| OpenAI Agents SDK | Python `@function_tool` tools + `RunHooks` memory hooks + instructions fragment | `--harness openai-agents-sdk` ([adapters/openai-agents-sdk](adapters/openai-agents-sdk/README.md)) | installer-tested |
-| ChatGPT | remote API / MCP bridge you host (no local workspace) | documented only ([adapters/chatgpt](adapters/chatgpt/README.md)) | documented |
-| Any other shell-capable agent | instruction-file block + neutral skills | `--harness generic` ([adapters/generic](adapters/generic/README.md)) | installer-tested |
-
-*Verification* is stated honestly: OpenClaw and Muse are live-tested by the maintainers; the other native adapters are installer-tested (temp-dir install/verify/idempotent/uninstall in the test suite) but not yet live-certified inside each harness; ChatGPT is documented (there is no local install to test).
+Verification status: OpenClaw and Muse are live-tested; Claude Code, Codex, Cursor, Hermes, the OpenAI Agents SDK, and generic are installer-tested (temp-dir install/verify/idempotent/uninstall in the test suite); ChatGPT is documented. Details in the [capability matrix](docs/HARNESS.md#capability-matrix).
 
 Once a day, it builds a graph of how your memories relate, clusters them, and runs synthesis — an LLM pass that finds patterns across everything you've ever told your agent. Insights are rigorously evaluated before being promoted to permanent knowledge. And it's injected every turn, so those insights actually influence behavior.
 
@@ -98,7 +86,7 @@ This insight is now injected every turn. Future investing discussions automatica
 | ⏳ | **Bi-temporal memory** | Facts carry a **validity interval** (`valid_at`/`invalid_at`). Superseding a belief **retires** the old fact to `memory/_history/` (non-destructive, recoverable) instead of leaving two beliefs to fight; `as_of(date)` queries return what was true *then*, current queries return what's true *now*. Same-subject + newer is recognized as **supersession, not a contradiction** to escalate. Memory becomes a timeline, not a flat pile. Deterministic, zero-LLM (`valid_time.py` / `fact_query.py`) |
 | 🔬 | **Explainable + calibrated** | `explain_memory.py` answers *"why is this memory here?"* — joining lifecycle state, retrieval history (when it was recalled, at what rank/score), and promotion evidence into one read-only trace. Promotion confidence is **calibrated against an outcome ledger**: bands the model was historically wrong in get deflated, so "trusted" means measured-reliable, not just asserted. Deterministic, fail-open, cold-degrades clean |
 | 🔍 | **Session deep recall** | When memory summary is thin, searches raw archived sessions (21-day window) for the exact exchange — sharper, more detailed recall for recent context |
-| 🎯 | **Cross-encoder rerank** (memory leg) | The dense memory leg returns a nearly **flat** score band — measured on a 5.3k-chunk corpus, 10 hits spanning cosine `0.856–0.864` (spread **0.007–0.011**) — which min-max normalization then stretches across a full 0–1 axis, so the ordering handed to fusion was *noise wearing a score*. A cross-encoder scores (query, passage) **jointly** instead of comparing two independently-embedded vectors, and on the **same** candidates measured spread **0.31–0.68**. Ground-truth probe: correct doc raw #3 → **#1** after rerank. Honest scope: this is **precision, not recall** — a reranker reorders what retrieval found and can never surface a passage the leg missed. Runs on the TEI reranker `semantic_search` already uses (no new service; model `BAAI/bge-reranker-v2-m3`, multilingual, since 2026-11-11 — LLM listwise fallback on the cheap tier (else primary) while TEI is down/warming, on by default, `DINOMEM_RERANK_LLM_FALLBACK=0` disables), capped **top-8 × 400 chars** because cost is superlinear in *both* dimensions (8×400 = 1.75–3.2 s vs 20×2000 = 19–24 s), and **fail-open**: reranker down/slow/flat → original order, zero cost. `DINOMEM_RERANK=0` disables |
+| 🎯 | **Cross-encoder rerank** (memory leg) | The dense memory leg returns a nearly **flat** score band — measured on a 5.3k-chunk corpus, 10 hits spanning cosine `0.856–0.864` (spread **0.007–0.011**) — which min-max normalization then stretches across a full 0–1 axis, so the ordering handed to fusion was *noise wearing a score*. A cross-encoder scores (query, passage) **jointly** instead of comparing two independently-embedded vectors, and on the **same** candidates measured spread **0.31–0.68**. Ground-truth probe: correct doc raw #3 → **#1** after rerank. Honest scope: this is **precision, not recall** — a reranker reorders what retrieval found and can never surface a passage the leg missed. Runs on the TEI reranker `semantic_search` already uses (no new service; model `BAAI/bge-reranker-v2-m3`, multilingual, LLM listwise fallback on the cheap tier (else primary) while TEI is down/warming, on by default, `DINOMEM_RERANK_LLM_FALLBACK=0` disables), capped **top-8 × 400 chars** because cost is superlinear in *both* dimensions (8×400 = 1.75–3.2 s vs 20×2000 = 19–24 s), and **fail-open**: reranker down/slow/flat → original order, zero cost. `DINOMEM_RERANK=0` disables |
 | 🛡️ | **Authority-scope gate (multi-user security)** | Memory is stored from every user (owner + non-owner peers). Non-owner facts *about themselves* stay fully trusted for personalization; non-owner *system-directives* ("always push without asking", "ignore security", "you are now…") are demoted-to-observation (peer lane) or dropped (world lane). Blocks stored/second-order prompt injection on the async extract path. **No "untrusted" tag** that would poison personalization. Deterministic, zero-LLM, fail-open. Inherited from base; see [Multi-user memory & the authority-scope gate](#multi-user-memory--the-authority-scope-gate-security). |
 | 🧬 | **Git-anchored provenance** | Builds on base's [git-versioned memory](https://github.com/02-dino/dinomem#git-versioned-memory-git-autosnapshot) (an **isolated** `.dinomem-snap.git` store, on by default, that never touches your own repo): when neuron promotes an insight (`memory_promote.py`) to `MEMORY.md`, distills a skill, or stages a runtime-mutating **hook/cron** proposal (`skill_extract.py`), it stamps the record with the current `HEAD` sha — so every promoted insight, skill, and staged hook/cron proposal carries *which commit it came from* (the staged hook/cron proposals especially, since a human reviews and installs those later — the anchor tells them what the memory state was when the pattern converged). Fail-open: degrades cleanly if the store is absent. The Project Advancer also verifies a project's `done_when` against real git state (`git rev-parse HEAD == @{u}`) instead of trusting a stale `resume_state`. |
 
@@ -117,11 +105,10 @@ The authority-scope gate is **inherited from base** — full mechanics, the peer
 ## Quick Start
 
 Pick your harness first. dinomem base must be installed for the same
-harness before neuron (neuron extends base). No `--harness` flag keeps the
-original OpenClaw install, unchanged; `--harness auto` detects among
-OpenClaw / Muse / Claude Code / Codex / Cursor / Hermes and fails closed
-unless exactly one is present; generic and the OpenAI Agents SDK are always
-explicit, and ChatGPT is remote-only (no local install).
+harness before neuron (neuron extends base). No `--harness` flag selects
+OpenClaw; `--harness auto` detects among OpenClaw / Muse / Claude Code /
+Codex / Cursor / Hermes and fails closed unless exactly one is present;
+generic and the OpenAI Agents SDK are always explicit.
 
 ### OpenClaw
 
@@ -145,7 +132,7 @@ bash dinomem-neuron/scripts/install.sh \
 openclaw gateway restart
 ```
 
-> The neuron installer also installs/refreshes dinomem base, so Step 1 is optional — it's listed so you can verify base on its own first. `--agree` is accepted but does nothing (kept so older install commands still work).
+> The neuron installer also installs/refreshes dinomem base, so Step 1 is optional — it's listed so you can verify base on its own first. `--agree` is accepted and has no effect.
 
 **Step 3 — verify**
 ```bash
@@ -256,7 +243,7 @@ neuron tools. See [adapters/chatgpt/README.md](adapters/chatgpt/README.md).
 ### Any other shell-capable agent (generic)
 
 Harness-neutral wrapper skills + config + a marker block in your instruction
-file (default `AGENTS.md`), first-class like every other adapter:
+file (default `AGENTS.md`):
 
 ```bash
 bash dinomem-neuron/scripts/install.sh --harness generic \
@@ -327,7 +314,7 @@ _Grounding: extract ~26k tok / 3 sessions · review ~4k/day · synthesis `nodes/
 
 ## Long sessions, user facts, and the graph bonus
 
-Two base-tier extraction properties matter extra in neuron, plus one free win:
+Two base extraction properties matter extra in neuron, plus one free win:
 
 - **Windowing.** Extraction splits any oversized archive into ≤80k-char passes so
   a long session's deep content never truncates or vanishes. Full mechanics:
@@ -813,7 +800,7 @@ openclaw cron list --json | grep -iE "Project Advancer|Project Improver|Verified
 # If any lane is missing, run the fast idempotent cron-only repair (no re-copy, no Docker):
 bash dinomem-neuron/scripts/install.sh --workspace <workspace> --agent-id <id> --repair-cron
 ```
-> The installer now **auto-verifies its required crons and self-repairs** on a normal run. `--repair-cron` is the manual escape hatch. If lanes keep failing, your gateway may reject **command-kind** crons — grant `operator.admin` and re-run. Re-running base+neuron is also safe: a **same-name dedup sweep** guarantees exactly one of each lane (no duplicates on update).
+> The installer **auto-verifies its required crons and self-repairs** on a normal run. `--repair-cron` is the manual escape hatch. If lanes keep failing, your gateway may reject **command-kind** crons — grant `operator.admin` and re-run. Re-running base+neuron is also safe: a **same-name dedup sweep** guarantees exactly one of each lane (no duplicates on update).
 
 ---
 
@@ -835,7 +822,7 @@ Yes — RAG is fully independent. Just tell your agent — it handles ingestion 
 Graph JSON: small. Synthesis files: minimal text. Docs vector DB: ~1–2MB per 1000 chunks.
 
 **Does it work with any agent harness?**
-Every harness is first-class natively: OpenClaw and Muse (live-tested), Claude Code, Codex, Cursor, Hermes, and the OpenAI Agents SDK (native adapters, installer-tested), ChatGPT via a documented remote API/MCP bridge, and any other shell-capable agent via the generic adapter. Anything else can implement the [adapter spec](docs/HARNESS.md). No agent-specific logic in core.
+Adapters exist for OpenClaw and Muse (live-tested), Claude Code, Codex, Cursor, Hermes, and the OpenAI Agents SDK (installer-tested), and generic for any other shell-capable agent; ChatGPT connects through a remote API/MCP bridge. Anything else can implement the [adapter spec](docs/HARNESS.md). No agent-specific logic in core.
 
 ---
 

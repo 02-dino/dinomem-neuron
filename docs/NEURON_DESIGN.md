@@ -1,6 +1,6 @@
 # dinomem-neuron — Architecture
 
-> This document explains how neuron works internally. The core described here is harness-agnostic; how a given agent harness wires into it is the adapter contract in [HARNESS.md](HARNESS.md) (every harness first-class natively: OpenClaw, Muse, Claude Code, Codex, Cursor, Hermes, OpenAI Agents SDK, ChatGPT via remote API/MCP, generic for any other shell-capable agent).
+> This document explains how neuron works internally. The core described here is harness-agnostic; how a given agent harness wires into it is the adapter contract in [HARNESS.md](HARNESS.md) (adapters: OpenClaw, Muse, Claude Code, Codex, Cursor, Hermes, OpenAI Agents SDK, and generic for any other shell-capable agent; ChatGPT via remote API/MCP).
 > It is published to support independent evaluation — you do not need to read the source code to understand the system.
 
 ---
@@ -79,7 +79,7 @@ Session → Archive → extract memory → memory/*.md + MEMORY.md + vector DB
   Reads topics/PERSISTENT.md (manual entries) + topics/PERSISTENT_AUTO.md
   Builds topics/INDEX.md (structured topic tree)
   Writes MEMORY.md — enriched with promoted insights at the top
-  MEMORY.md now serves two roles:
+  MEMORY.md serves two roles:
     1. Search navigation aid (same as dinomem base)
     2. Always-present behavioral layer (promoted insights injected every turn)
 

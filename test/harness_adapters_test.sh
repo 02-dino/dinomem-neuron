@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# harness_adapters_test.sh -- first-class native adapters (claude-code, codex,
+# harness_adapters_test.sh -- native adapters (claude-code, codex,
 # cursor, hermes, openai-agents-sdk): install/verify/idempotency/uninstall in
 # temp dirs, plus --harness dispatch and auto-detection. Fully sandboxed.
 set -u

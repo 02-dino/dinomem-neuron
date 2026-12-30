@@ -24,9 +24,9 @@
 set -euo pipefail
 
 # --- Harness dispatch ---------------------------------------------------------
-# Every harness is first-class with a native adapter (docs/HARNESS.md):
+# Native adapter per harness (docs/HARNESS.md):
 #   --harness openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto
-# No --harness flag = OpenClaw, exactly as before (backward compatible).
+# No --harness flag = OpenClaw.
 # --harness auto detects among openclaw/muse/claude-code/codex/cursor/hermes
 # and fails closed unless exactly one is present. generic and
 # openai-agents-sdk are never auto-selected (explicit choice / library

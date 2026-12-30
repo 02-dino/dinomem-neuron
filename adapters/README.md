@@ -1,11 +1,13 @@
 # Adapters — choose your harness
 
 dinomem-neuron core is harness-agnostic (see [docs/HARNESS.md](../docs/HARNESS.md),
-which extends the dinomem base harness spec). **Every harness is first-class
-natively** — no tiers. An adapter wires a specific agent harness to an
-existing dinomem-neuron workspace using that harness's own instruction
-surface and skills location. Install the dinomem **base** adapter for your
-harness first — neuron extends base.
+which extends the dinomem base harness spec). Supported harnesses: OpenClaw,
+Muse, Claude Code, Codex, Cursor, Hermes, the OpenAI Agents SDK, and generic
+for any other shell-capable agent; ChatGPT connects through a remote API/MCP
+bridge. An adapter wires a specific agent harness to an existing
+dinomem-neuron workspace using that harness's own instruction surface and
+skills location. Install the dinomem **base** adapter for your harness
+first — neuron extends base.
 
 | Harness | Adapter | Install | Verification |
 |---|---|---|---|
@@ -23,14 +25,14 @@ harness first — neuron extends base.
 in the test suite; OpenClaw and Muse are additionally live-tested. The
 native adapters share `adapters/_common.sh` (idempotent install, marker-bounded
 instruction block with backup, config backup on change, MEMORY.md never
-written, no cron creation); muse/generic keep their original standalone
-scripts with identical flag conventions.
+written, no cron creation); muse/generic use standalone scripts with
+identical flag conventions.
 
 `--harness auto` detects among OpenClaw / Muse / Claude Code / Codex /
 Cursor / Hermes and fails closed unless exactly one is present; generic and
 openai-agents-sdk are always explicit; `--harness chatgpt` fails closed with
-a pointer to the remote-bridge doc. No `--harness` flag keeps the original
-OpenClaw install, unchanged. Uninstall mirrors install:
+a pointer to the remote-bridge doc. No `--harness` flag selects OpenClaw.
+Uninstall mirrors install:
 `bash scripts/uninstall.sh --harness <harness> --target <dir>`.
 
 ## Writing an adapter — checklist

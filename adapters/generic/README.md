@@ -1,6 +1,6 @@
 # dinomem-neuron on any shell-capable agent (generic adapter)
 
-First-class like every other adapter (see
+Adapter for any other shell-capable agent (see
 [docs/HARNESS.md](../../docs/HARNESS.md)): harness-neutral wrapper skills,
 config, and an instruction-file block that let any agent that can run shell
 commands operate an existing dinomem-neuron workspace, local or remote over

@@ -1,17 +1,16 @@
 # Contributing to dinomem-neuron
 
-## Harnesses: every one first-class
+## Harnesses
 
-dinomem-neuron is harness-agnostic and **every harness is first-class
-natively** — OpenClaw, Muse, Claude Code, Codex (OpenAI), Cursor, Hermes,
-and the OpenAI Agents SDK each have a native adapter in `adapters/`,
-ChatGPT is a documented remote API/MCP surface (`adapters/chatgpt/`), and
-any other shell-capable agent uses `adapters/generic/`. There are no
-support tiers. The capability matrix and adapter contract live in
-[docs/HARNESS.md](docs/HARNESS.md); keep it, the README matrix, and
+dinomem-neuron is harness-agnostic. OpenClaw, Muse, Claude Code, Codex
+(OpenAI), Cursor, Hermes, and the OpenAI Agents SDK each have a native
+adapter in `adapters/`; ChatGPT connects through a remote API/MCP bridge
+(`adapters/chatgpt/`); any other shell-capable agent uses
+`adapters/generic/`. The capability matrix and adapter contract live in
+[docs/HARNESS.md](docs/HARNESS.md); keep it and
 [adapters/README.md](adapters/README.md) in sync when you touch an adapter,
-and state verification honestly (live-tested vs installer-tested vs
-documented).
+and state verification status as measured (live-tested, installer-tested,
+or documented).
 
 ## Adding or changing an adapter
 
@@ -23,10 +22,10 @@ marker-bounded block + backups (instruction file and config), MEMORY.md
 never rewritten, corpus/session search owner-only in every skill, schedules
 documented (host-side) never created, and temp-dir tests.
 
-Native adapters share `adapters/_common.sh`; muse/generic keep standalone
+Native adapters share `adapters/_common.sh`; muse/generic use standalone
 scripts with the same conventions. Dispatch lives at the top of
 `scripts/install.sh` / `scripts/uninstall.sh`: no `--harness` flag must keep
-meaning the original OpenClaw path, `--harness auto` must fail closed unless
+meaning OpenClaw, `--harness auto` must fail closed unless
 exactly one harness is detected, and generic / openai-agents-sdk / chatgpt
 must never be auto-selected.
 

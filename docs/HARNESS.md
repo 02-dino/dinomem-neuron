@@ -7,7 +7,7 @@ learning over that memory. This document is the adapter contract for the
 neuron layer. It **extends the dinomem base harness spec**
 (`docs/HARNESS.md` in the dinomem repo) — capability contract, flag
 conventions, and fail-closed detection are defined there and apply
-here unchanged; this file adds only what the neuron layer needs on top.
+here; this file adds only what the neuron layer needs on top.
 Where the two disagree, base wins for shared mechanics and this file wins
 for neuron-specific wiring.
 
@@ -126,7 +126,7 @@ Flag conventions (all adapters):
 Dispatch: `scripts/install.sh --harness
 openclaw|muse|claude-code|codex|cursor|hermes|openai-agents-sdk|generic|auto`
 (aliases: `claude`, `openai-agents`, `agents-sdk`).
-**No flag = OpenClaw**, exactly as before this spec existed.
+**No flag = OpenClaw**.
 `--harness auto` detects among OpenClaw / Muse / Claude Code / Codex /
 Cursor / Hermes (home dirs, env homes, CLI on PATH) and **fails closed**
 unless exactly one is present. **Generic and openai-agents-sdk are never
@@ -135,14 +135,14 @@ and the SDK is a library integration you opt into explicitly. **ChatGPT
 has no local adapter** (no local workspace/shell): `--harness chatgpt`
 fails closed pointing at [adapters/chatgpt/README.md](../adapters/chatgpt/README.md),
 which documents the remote API/MCP bridge. `scripts/uninstall.sh --harness
-<harness>` delegates to the same adapter's uninstaller; no flag keeps the
-OpenClaw uninstall unchanged.
+<harness>` delegates to the same adapter's uninstaller; no flag selects the
+OpenClaw uninstaller.
 
-## Capability matrix — every harness first-class
+## Capability matrix
 
-There are no support tiers. Each harness below is first-class with a native
-adapter (or, for ChatGPT, a documented remote surface); the *verification*
-column states honestly how each was exercised.
+Each harness below has a native adapter, except ChatGPT, which connects
+through a remote API/MCP bridge. The *verification* column states how each
+was exercised.
 
 | Harness | Instruction surface | Skills / tools surface | Native memory | Scheduler | Verification |
 |---|---|---|---|---|---|
@@ -158,7 +158,7 @@ column states honestly how each was exercised.
 
 *Installer-tested* = temp-dir install / verify / idempotent re-install /
 MEMORY.md-untouched / uninstall / dispatch exercised in
-`test/harness_adapters_test.sh` (plus the muse/generic suites); not yet
+`test/harness_adapters_test.sh` (plus the muse/generic suites); not
 live-certified inside a running instance of that harness. *Live-tested* =
 exercised end-to-end in the maintainers' own running setup.
 
