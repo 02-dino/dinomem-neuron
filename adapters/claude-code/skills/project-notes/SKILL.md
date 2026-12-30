@@ -25,4 +25,5 @@ source of truth. Secrets stay on the workspace host; never copy them here.
 - Report progress only on real state change; silence when nothing changed.
 - Judgment jobs (advancer/improver/deleter/daily review) keep host-side
   triggers on the workspace host (host crontab/systemd, never ephemeral
-  harness timers) with your agent supervising over SSH; shadow-compare first and disable the old equivalent at cutover.
+  harness timers) with your agent supervising over SSH; run one active equivalent at a time: compare outputs before
+  switching, and disable the replaced equivalent when switching.

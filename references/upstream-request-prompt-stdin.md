@@ -1,13 +1,12 @@
 # Upstream request: accept a prompt from stdin / a file on `openclaw infer model run`
 
-Status: DRAFTED 2026-10-29, not yet filed.
+Status: draft, not filed.
 Target: https://github.com/openclaw/openclaw/issues
 Affects: dinomem + dinomem-neuron (6 call sites), and any integrator that
 shells out to the inference CLI with machine-generated input.
 
-This file is the artifact for item (c) of the argv/E2BIG work. It is kept in the
-repo so the request is reviewable before it is posted publicly, and so the
-reasoning survives whether or not upstream accepts it.
+Kept in the repo so the request is reviewable before it is posted publicly,
+and so the reasoning survives whether or not upstream accepts it.
 
 ---
 
@@ -69,7 +68,7 @@ Accept the prompt through a channel that is not argv. Either form solves it:
 - `--prompt-file <path>` — read the prompt from a file; mutually exclusive with `--prompt`.
 - `--stdin` — read the prompt from standard input; mutually exclusive with `--prompt`.
 
-`--stdin` already exists as an idiom elsewhere in this CLI (`config patch --stdin`,
+`--stdin` exists as an idiom elsewhere in this CLI (`config patch --stdin`,
 `approvals set --stdin`, exec-approvals, git), so this would be consistent with
 the existing surface rather than a new concept. Keeping `--prompt` unchanged
 makes the change fully backward compatible.
@@ -82,12 +81,12 @@ hit it in practice.
 **Versions checked**
 
 - 2026.7.1-2 — `dist/capability-cli-*.js`: `requiredOption("--prompt <text>")`, no stdin/file path.
-- 2026.10.8 (latest at time of writing) — `dist/model-*.mjs`: identical
+- 2026.10.8 — `dist/model-*.mjs`: identical
   `requiredOption("--prompt <text>")`. The only added flag versus 2026.7.1 is
   `--agent <id>`. No stdin/`--prompt-file` option; `docs/cli/infer.md` in the
   package and the live docs site do not mention one.
 
-So this is still present on latest, and upgrading does not resolve it.
+Neither checked version accepts the prompt via stdin or a file.
 
 ---
 

@@ -97,10 +97,10 @@ Critical distinctions:
   task is ambiguous about *which* doc, ask the user one short question.
 - Classify each target doc's domain into ONE of:
   **`self-help` · `legal` · `medical` · `general`**. This picks the fan-out
-  strategy AND the guardrail tier below. When unsure between general and a
+  strategy AND the guardrail level below. When unsure between general and a
   high-stakes domain (legal/medical), **choose the stricter one**. In a mixed
-  corpus (e.g. a medical book + a self-help book), apply the **strictest tier
-  present** to the whole answer.
+  corpus (e.g. a medical book + a self-help book), apply the **strictest
+  guardrail present** to the whole answer.
 
 ### Step 2 — Fan out into sub-queries (the core fix)
 Decompose the wide task into **6-10 focused sub-queries** yourself — do NOT ask
@@ -134,7 +134,7 @@ Dedup by `source_file` + `chunk_index` (both in each result's metadata).
 - **comparative:** keep **one pool per document** (do NOT merge across books) —
   the whole point is contrasting them side by side.
 
-You now "see" the source(s) **evenly across structure**, not just the top-5 of a
+You "see" the source(s) **evenly across structure**, not just the top-5 of a
 single query.
 
 ### Step 4 — Synthesize, with every claim grounded
@@ -170,7 +170,7 @@ cited), and (c) **not claiming finality** for the asker's real personal case.
 The brake only fires when the task needs **personal data the book cannot have**
 (the asker's own diagnosis, dosage, exam, case facts).
 
-## Domain tiers (how far to go)
+## Domain guardrails (how far to go)
 
 | Domain | May go up to | Brake |
 | --- | --- | --- |
@@ -192,6 +192,6 @@ document says; you do not become the deciding authority.
 ## Why this stays portable
 This skill is **pure procedure** — it only calls `tools/docs_search.py`
 (workspace-relative, the same path every dinomem-neuron install uses) and reads
-metadata fields `docs_search` already returns. No hardcoded absolute paths, no
+metadata fields `docs_search` returns. No hardcoded absolute paths, no
 machine-specific assumptions. It ships in `skills/synthesize-from-doc/` and the
 neuron installer auto-copies + allowlists it like every other neuron skill.

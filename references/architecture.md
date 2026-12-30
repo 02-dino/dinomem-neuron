@@ -76,18 +76,12 @@ memory/*.md + MEMORY.md + vector DB (TEI)
         └── catalog.json             # table schema map + intent router (columns, keywords, source_hash)
 ```
 
-## Cron Schedule
+The Project Advancer (OpenClaw agentTurn cron, every 4h) auto-advances
+`type: project` notes.
 
-| Time | Script | Layer |
-|------|--------|-------|
-| Daily 3:00 UTC | `memory_graph.py` | L2 |
-| Daily 3:30 UTC | `memory_synthesis.py` + `contradiction_check.py` | L3 |
-| Weekly Sun 4:00 UTC | `memory_promote.py` + `generate_topic_index.py` | L4 |
-| Every 4h | Project Advancer (OpenClaw agentTurn cron) | Project executor (auto-advance `type: project` notes) |
+## Note extensions (on the dinomem base note system)
 
-## Premium Note Upgrades (extends dinomem base note system)
-
-Neuron layers two upgrades on top of the base `_note_` system (`done_when` + `stale_after`). Base dinomem knows nothing about these — it ignores fields it does not own. Neuron appends its rules in its own `<!-- BEGIN:dinomem-neuron -->` AGENTS.md block and registers the Project Advancer cron.
+Neuron adds two extensions to the base `_note_` system (`done_when` + `stale_after`). Base dinomem knows nothing about these — it ignores fields it does not own. Neuron appends its rules in its own `<!-- BEGIN:dinomem-neuron -->` AGENTS.md block and registers the Project Advancer cron.
 
 ### Automatic note creation
 

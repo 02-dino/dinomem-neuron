@@ -1,6 +1,6 @@
 ---
 name: dinomem-debug
-description: Diagnose dinomem/neuron memory problems from Hermes: missing recall, stale index, failed extraction, claim stalls. Read when memory behavior looks wrong; check the first-class tool before concluding data is absent.
+description: Diagnose dinomem/neuron memory problems from Hermes: missing recall, stale index, failed extraction, claim stalls. Read when memory behavior looks wrong; check the dedicated tool before concluding data is absent.
 ---
 
 # dinomem debug (Hermes)

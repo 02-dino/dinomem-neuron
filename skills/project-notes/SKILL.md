@@ -18,7 +18,7 @@ Decide **at request time, before starting**:
   user says "project"/"build".
 - **Method:** heuristic gate as a floor, your judgment can override upward. Trip
   the gate → make a project note. Otherwise → normal one-turn work.
-- **Upgrade rule:** enumerate the steps FIRST. If `>1` digital/verifiable step →
+- **Project-note rule:** enumerate the steps FIRST. If `>1` digital/verifiable step →
   `type: project`. Never skip enumeration. Physical/non-verifiable tasks →
   `type: task_bound` (see the memory-pinning skill), not project.
 

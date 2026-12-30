@@ -10,14 +10,13 @@ Neuron adds retrieval tools base doesn't have (`session_search`, `data_query`,
 fuzzy legs together and reranks. This skill is the router: which tool for which
 query, plus how to ingest long docs and structured data. The exact CLI spec of
 each tool (flags, defaults, output fields) is in the `neuron-tools` skill
-(`DINOMEM_WORKSPACE_PLACEHOLDER/skills/neuron-tools/SKILL.md`) — it replaced the
-old TOOLS.md block, which OpenClaw retired.
+(`DINOMEM_WORKSPACE_PLACEHOLDER/skills/neuron-tools/SKILL.md`).
 
 ## The router — EXACT-vs-FUZZY fork
 
 Routing inverts around one idea: **check the EXACT / ingest / meta forks first;
 everything else (semantic recall) goes through the ONE fuzzy door,
-`hybrid_recall`.** You no longer hand-pick among 5 fuzzy legs — `hybrid_recall`
+`hybrid_recall`.** Do not hand-pick among the fuzzy legs — `hybrid_recall`
 fires the right legs, fuses, dedups, reranks, and compiles with provenance.
 
 | Query intent | Route |
@@ -36,11 +35,11 @@ fires the right legs, fuses, dedups, reranks, and compiles with provenance.
 query>" [--intent-hint fact|recent|semantic|relational] [--k 5] [--json]`. It
 fuses `docs_search` + `session_search` + `graph_search` + `memory_native`
 internally. `memory_native` reads the SAME OpenClaw memory index (SQLite FTS5 +
-384-dim vectors) DIRECTLY, so the memory leg no longer depends on the native
+384-dim vectors) DIRECTLY, so the memory leg does not depend on the native
 `memory_search` tool being healthy — recall survives a memory_search timeout.
 You MAY still fold in native `memory_search` hits (it is a native tool-call with
 no CLI, so the script can't invoke it): run `memory_search` yourself first, then
-pass its hits via `--external-hits <json-file|->`. That is now additive, not
+pass its hits via `--external-hits <json-file|->`. That is additive, not
 required. The tool dedups by content across legs, counts
 cross-leg corroboration, and reranks by normalized-sim + evidence + recency −
 redundancy. Every call logs to `kb/retrieval_log/`.
@@ -51,10 +50,10 @@ back nearly FLAT — measured on a 5.3k-chunk corpus: 10 hits spanning cosine
 stretches that 0.008 of noise across a full 0–1 axis, so the ordering it handed
 fusion was noise wearing a score. A cross-encoder scores (query, passage)
 JOINTLY instead of comparing two independently-embedded vectors, and on the SAME
-candidates measured spread 0.31–0.68. So the leg now reranks its own `score`
+candidates measured spread 0.31–0.68. So the leg reranks its own `score`
 through `tools/_rerank.py` (TEI `/rerank`, the same container `semantic_search`
-already uses) before handing candidates to fusion. Other legs are deliberately
-untouched — they already report usable spread.
+uses) before handing candidates to fusion. Other legs are deliberately
+untouched — they report usable spread.
 - **Precision, not recall.** Ground-truth probe (3 queries): correct doc at raw
   #3 → #1 after rerank ✅ ; #3 → #3 neutral ; and one where the leg never
   retrieved the right doc at all → rerank could not help. A reranker reorders
@@ -69,23 +68,23 @@ untouched — they already report usable spread.
   kept — reranker down, slow, malformed, or signal-collapsed all cost nothing.
   Disable explicitly with `DINOMEM_RERANK=0` (the leg's cache key encodes this,
   so an A/B flip can't silently replay the other mode's cached ordering).
-- **MODEL — `BAAI/bge-reranker-v2-m3` (multilingual) since 2026-11-11,** shipped
-  by dinomem base `docker/docker-compose.tei-rerank.yml`. It replaced
-  `cross-encoder/ms-marco-MiniLM-L-6-v2`, which is ENGLISH-ONLY: controlled decoy
-  test EN query → EN doc 0.4263 (correct order); ID → ID 0.1919 (still correct);
-  EN query → ID corpus collapsed to 0.0002 spread, i.e. signal gone — so every
-  mixed-language recall silently fail-opened. The spread guard stays either way.
+- **MODEL — `BAAI/bge-reranker-v2-m3` (multilingual),** shipped by dinomem
+  base `docker/docker-compose.tei-rerank.yml`. An English-only reranker fails
+  mixed-language recall: controlled decoy test EN query → EN doc 0.4263
+  (correct order); ID → ID 0.1919 (correct); EN query → ID corpus collapsed
+  to 0.0002 spread, i.e. signal gone, so mixed-language recall fail-opens.
+  The spread guard stays either way.
   Cost: bge is ~568M params vs ~22M; on CPU it takes **minutes** to warm up, and
   during that window `/health` is down and the leg fail-opens.
 - **FALLBACK LADDER:** TEI → LLM listwise rerank → `None`. **On by default**
   (`DINOMEM_RERANK_LLM_FALLBACK=0` disables): the contract is "a recall is
   reranked", so TEI down should mean a slow recall, not a silently unreranked
-  one. Model: `DINOMEM_RERANK_LLM_MODEL` → **cheap tier** (the compaction anchor
+  one. Model: `DINOMEM_RERANK_LLM_MODEL` → **cheap model** (the compaction anchor
   via `procedures/_cheap_model`) → `agents.defaults.model.primary`. Cheap first
   because ordering 8 × 400-char passages is not reasoning, and a default-on
   fallback across every workspace + cron must not leak primary spend. (The
   compaction anchor is the OpenClaw path; harnesses without a configurable
-  compaction model — e.g. Muse, runtime-managed — resolve the cheap tier on
+  compaction model — e.g. Muse, runtime-managed — resolve the cheap model on
   the workspace host instead; see docs/HARNESS.md.) It is a
   BRIDGE: a gateway round-trip measured ~35 s on a loaded box — if it fires on
   every recall, fix the container, not the flag.
@@ -180,13 +179,10 @@ not `docs_search`.
 
 ## History → `git_history.py` (snapshot store FIRST)
 
-**Why this section exists (measured 2026-11-29):** asked for a deleted file's old
-implementation, the agent ran `git show` in the PARENT repo (last manual commit 6
-days old) and told the owner "no auto commit exists". The workspace's
-`.dinomem-snap.git` held a commit every 15 min, had the file, and recorded the exact
-deletion commit. **RULE: never conclude "no history / no auto-commit / no backup"
-from the main repo's `git log` alone.** Ask the stores in precedence order, and say
-which ones you checked.
+**RULE: never conclude "no history / no auto-commit / no backup"** from the
+main repo's `git log` alone — the parent repo can be days stale while
+`.dinomem-snap.git` holds a commit every ~15 min. Ask the stores in precedence
+order, and say which ones you checked.
 
 **Store precedence** (`git_history.py stores` prints all of them + their window):
 
@@ -221,9 +217,9 @@ before saying it is gone.**
 
 Notes:
 - "no match" names the stores it checked; it is a statement about those stores only.
-- Commit subjects are mostly structural (`auto-snapshot … · +A ~M -D · topdir`);
-  once the updated auto-commit.sh is deployed, ticks also append the deleted paths when there are ≤3. Never find a
-  deletion by reading subjects: `find`/`log` read the per-file status, which is reliable.
+- Commit subjects are mostly structural (`auto-snapshot … · +A ~M -D · topdir`).
+  Never find a deletion by reading subjects: `find`/`log` read the per-file
+  status, which is reliable.
 - `since` diffs against the CURRENT working tree, so it includes edits made after the
   last tick.
 - Big stores are slow (`find` ~20 s on 4k commits): one well-aimed call, not a loop.
@@ -279,7 +275,7 @@ FIRST, grep only as fallback.
   more reliable than a shell "call graph." Use code_query for shell ONLY to locate
   a function definition across many unknown files, never as a call-path oracle.
 
-**Still reflex-first for the real case:** an UNKNOWN code tree + a genuine
+**Reflex-first for the real case:** an UNKNOWN code tree + a genuine
 structure question (what calls X / X calls what / where is Y defined / A→B path)
 over AST-modelled source → `code_query` FIRST. The carve-outs narrow the rule,
 they don't repeal it.
@@ -290,16 +286,15 @@ fail-soft, rest of retrieval unaffected). **Never** grep+read whole files for a
 structure question over unknown AST-modelled source when the graph can answer it scoped.
 
 **Coverage (CAPPED — do NOT index the world):** big-six + agent-config —
-**python / bash / json / markdown / JS / TS** (JS/JSX/TS/TSX — with tsconfig `paths` alias + workspace-glob resolution, barrel re-export hop, module-scoped member calls, and cross-file named-call scoping (`import {foo}; foo()` → the real module def, not a global same-name); external pkgs + unscoped `this.`/`arr.` member calls dropped; `code_query explain` annotates a flattened barrel edge `(via barrel.ts)`) **plus go / rust / java / cpp / php / csharp / ruby / r / css / html / sql / yaml**. C-family + dynamic langs share one generic walker (per-lang node-type specs); css/html/sql/yaml are structural-only (selectors+@import / script|link src / table|view defs+FROM|JOIN refs / top-level keys). Same-name cross-file collision fixed (intra-file calls/inherits/references resolve same-file-first). Adding a language = extractor only; ingestion + code search are language-agnostic (traverse the graph, never re-parse), so a new lang works end-to-end automatically. 40-language parity is
+**python / bash / json / markdown / JS / TS** (JS/JSX/TS/TSX — with tsconfig `paths` alias + workspace-glob resolution, barrel re-export hop, module-scoped member calls, and cross-file named-call scoping (`import {foo}; foo()` → the real module def, not a global same-name); external pkgs + unscoped `this.`/`arr.` member calls dropped; `code_query explain` annotates a flattened barrel edge `(via barrel.ts)`) **plus go / rust / java / cpp / php / csharp / ruby / r / css / html / sql / yaml**. C-family + dynamic langs share one generic walker (per-lang node-type specs); css/html/sql/yaml are structural-only (selectors+@import / script|link src / table|view defs+FROM|JOIN refs / top-level keys). Intra-file calls/inherits/references resolve same-file-first. Adding a language = extractor only; ingestion + code search are language-agnostic (traverse the graph, never re-parse), so a new lang works end-to-end automatically. 40-language parity is
 Graphify's PRODUCT need, NOT ours. Go/Rust/Java/C#/C++ + niche langs
 (fortran/ocaml/pascal/zig/etc) are **add-on-demand**: add a `parse_<lang>` + 2
 lines (`LANG_BY_EXT` + `PARSERS`) ONLY when a real user file exists — the
 scaffold makes it a ~2-line job, so there's no reason to pre-index languages
-nobody ships. Bash/json/markdown now DO carry real edges (bash: function defs +
+nobody ships. Bash/json/markdown carry real edges (bash: function defs +
 `source`/call edges; json: nested-key nodes + path-value `references`; markdown:
-code-repo doc→code `documents` edges) — so the earlier "shell call-graph is
-weak" carve-out is now narrower: shell **is** modelled (function defs + `source`
-+ local-fn calls), though external-binary calls are still dropped as noise.
+code-repo doc→code `documents` edges). Shell **is** modelled (function defs +
+`source` + local-fn calls); external-binary calls are dropped as noise.
 Extractors auto-honor the **path-scoped exemption** (memory/ · docs/ ·
 data_query source dirs excluded so nothing double-ingests; env
 `DINOMEM_CODE_GRAPH_EXEMPT` adds user RAG dirs). Behavioral logic buried in

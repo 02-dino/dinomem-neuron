@@ -5,8 +5,8 @@ description: CLI spec (path, subcommands, flags, defaults, output fields, caveat
 
 # Neuron tools — call spec (dinomem-neuron)
 
-WHY this is a skill and not TOOLS.md: OpenClaw retired TOOLS.md (skills define
-how tools work; AGENTS.md carries the one-line WHEN). The WHEN for these tools
+Tool call specs live in skills; AGENTS.md carries the one-line WHEN. The WHEN
+for these tools
 lives in the managed `dinomem-neuron` block of AGENTS.md
 (`retrieval_tools_quickref`) and in the `retrieval-routing` skill.
 

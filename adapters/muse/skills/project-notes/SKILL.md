@@ -23,4 +23,5 @@ source of truth. Secrets stay on the workspace host; never copy them here.
 - Report progress only on real state change; silence when nothing changed.
 - Judgment jobs (advancer/improver/daily review) keep host-side triggers
   on the workspace host (never Muse VM timers) with Muse supervising
-  over SSH; shadow-compare first and disable the old equivalent at cutover.
+  over SSH; run one active equivalent at a time: compare outputs before
+  switching, and disable the replaced equivalent when switching.
