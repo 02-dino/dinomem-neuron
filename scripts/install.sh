@@ -1609,44 +1609,145 @@ upsert_cron() {
   # and NOT clobbered. This is the false-delete guard.
   # DRY_RUN guard: phase 1 ends in `| crontab -`, i.e. it WRITES. Phase 2 checks
   # DRY_RUN before every write, but phase 1 never did, so --dry-run silently
-  # mutated the live crontab. Measured in BASE 2026-10-12: a --repair-cron
-  # --dry-run for agent kttal changed the crontab md5 while printing "Preview
-  # only — nothing was written". Same bug shipped here in neuron, unfixed until
-  # now. A dry run that writes is worse than no dry run: it is the one command
-  # an operator trusts before touching an 827-line crontab.
+  # mutated the live crontab. Measured 2026-10-12: a --repair-cron --dry-run for
+  # agent kttal changed the crontab md5 (314b19739fbf -> 54e8cdbb8423) by
+  # stamping a tag onto a line, while the run printed "Preview only — nothing
+  # was written". A dry run that writes is worse than no dry run: it is the one
+  # command an operator trusts to be safe before touching a 827-line crontab.
+  local _p1 _b1 _a1
   if [ -n "${WS:-}" ] && [ "${DRY_RUN:-0}" != 1 ]; then
-    crontab -l 2>/dev/null | awk -v ws="$WS" -v kw="$keyword" -v tag="$tag" '
+    _p1=$(mktemp "${TMPDIR:-/tmp}/dinomem-cron.XXXXXX")
+    crontab -l 2>/dev/null | awk -v ws="$WS" -v kw="$keyword" -v tag="$tag" -v aid="$aid" '
+      # OWNERSHIP, not mere substring presence. A cron line belongs to THIS agent
+      # only if it carries an explicit marker naming this workspace/agent:
+      #   --workspace <WS> | cd <WS> | >> <WS>/logs/... | DINOMEM_AGENT_ID=<aid>
+      #
+      # The old test was index(line, ws)>0, which asked "does this line mention my
+      # workspace path anywhere?". That is true for EVERY agent on a box where the
+      # installer itself lives under an agent workspace: cron lines invoke scripts
+      # from $SKILL_DIR, so a line belonging to agent B reads
+      #   python3 <WS-of-A>/github/dinomem/scripts/weekly_stats.py --workspace <WS-of-B>
+      # and contains the workspace string of agent A purely as the TOOL path.
+      # Installing A then stamped tags for A onto lines owned by B, and phase 2
+      # (replace-by-tag) deleted them. Simulated against a 12-agent box 2026-10-12:
+      # 14 foreign lines carried the string, 3 lines got the wrong tag (one
+      # targeting a different workspace), crontab 827 -> 825.
+      # NOTE: no apostrophes anywhere in this comment -- see the terminator-set
+      # note below; a literal single quote cannot appear inside this awk program.
+      #
+      # Boundary check matters: a bare prefix test would let workspace-main claim
+      # workspace-main2. The marker must end at a path separator or whitespace.
+      # NOTE: the terminator set is built with sprintf("%c",39) for the single
+      # quote. A literal single quote cannot appear inside this awk program,
+      # because the program itself is delimited by single quotes in the shell;
+      # the usual '\''...'\'' escape dance works inline but silently corrupts the
+      # program if anyone ever extracts it to a .awk file. sprintf keeps the
+      # source copy-pasteable and unambiguous.
+      function boundary(line, pos, len,   c) {
+        c = substr(line, pos + len, 1)
+        if (c == "") return 1
+        return index(" \t/&;|>\"" sprintf("%c", 39), c) > 0
+      }
+      function marker(line, pre, val,   full, p) {
+        full = pre val
+        p = index(line, full)
+        return (p > 0 && boundary(line, p, length(full)))
+      }
+      function owned(line) {
+        return (marker(line, "--workspace ", ws) ||
+                marker(line, "cd ", ws) ||
+                marker(line, ">> ", ws) ||
+                marker(line, ">>", ws) ||
+                marker(line, "DINOMEM_AGENT_ID=", aid))
+      }
       {
         line=$0
         if (line ~ /# dinomem-managed:/) { print line; next }
         # dino_sig: is THIS line an installer-owned dinomem cron (safe to adopt+replace)?
         #  (a) the dinomem_run.sh wrapper, OR (b) a DINOMEM_* env the installer bakes,
-        #  OR (c) a bare `procedures/<KNOWN-DINOMEM-SCRIPT>.py` call. (c) closes the
+        #  OR (c) a bare `<procedures|scripts>/<KNOWN-DINOMEM-SCRIPT>.py` call. (c) closes the
         #  upgrade-DOUBLE hole: a pre-tag cron with NEITHER wrapper NOR env (e.g.
         #  cleanup_startup_daily = `cd $WS && python3 procedures/...`, or
         #  auto_session_reset when owner-id did not resolve at old install time) used
         #  to escape adoption -> the staggered upgrade appended a 2nd copy instead of
-        #  replacing. A user hand-written cron never calls procedures/<these exact
-        #  dinomem scripts>, so the false-delete guard is preserved.
-        dino_sig = (index(line,"dinomem_run.sh")>0 || line ~ /DINOMEM_[A-Z_]+=/ || line ~ /procedures\/(auto_session_reset|memory_cleanup|memory_review|cleanup_startup_daily|workspace_backup|weekly_stats|memory_graph|memory_synthesis|contradiction_check|confidence_engine|memory_promote|generate_topic_index|docs_ingest|code_graph|code_anchors|_retrieval_log)\.py/)
-        if (index(line, ws)>0 && dino_sig && index(line, kw)>0) { print line " " tag }
+        #  replacing. A user hand-written cron never calls <procedures|scripts>/<these
+        #  exact dinomem scripts>, so the false-delete guard is preserved.
+        #
+        #  BOTH dir prefixes are required: weekly_stats.py is the one cron script
+        #  that lives in scripts/, not procedures/ (STATS_CRON uses
+        #  $SKILL_DIR/scripts/weekly_stats.py). With a procedures/-only pattern its
+        #  name sat in this list but could never match, so a pre-tag weekly_stats
+        #  line was permanently unadoptable and every upgrade appended another copy.
+        #  Measured 2026-10-11: 2 untagged weekly_stats crons (kttal, analyst)
+        #  surviving alongside their tagged twins = duplicate weekly runs.
+        dino_sig = (index(line,"dinomem_run.sh")>0 || line ~ /DINOMEM_[A-Z_]+=/ || line ~ /(procedures|scripts)\/(auto_session_reset|memory_cleanup|memory_review|cleanup_startup_daily|workspace_backup|weekly_stats|memory_graph|memory_synthesis|contradiction_check|confidence_engine|memory_promote|generate_topic_index|docs_ingest|code_graph|code_anchors|_retrieval_log)\.py/)
+        # owned() replaces index(line,ws)>0. A legacy line with NO ownership
+        # marker at all is now left untouched: the installer appends its own
+        # tagged copy instead. That is a deliberate trade -- a duplicate cron is
+        # noisy, deleting another agent'"'"'s job is not recoverable.
+        if (owned(line) && dino_sig && index(line, kw)>0) { print line " " tag }
         else { print line }
-      }' | crontab -
+      }' > "$_p1" || true
+    # NEVER pipe straight into `crontab -`. Under `set -euo pipefail` a producer
+    # that exits non-zero aborts the group BEFORE it emits anything, and the
+    # empty stream still reaches `crontab -`, which cheerfully installs an EMPTY
+    # crontab. Reproduced 2026-10-12 in a sandbox: a crontab whose every line was
+    # dinomem-tagged went 1 line -> 0 lines, exit 1, silently wiped. That is the
+    # fresh/single-agent box shape, i.e. a brand-new install of this tool.
+    #
+    # Phase 1 only STAMPS a tag onto lines already present, so its line count is
+    # an exact invariant. Anything else means the filter misfired -> refuse.
+    _b1=$(crontab -l 2>/dev/null | wc -l || echo 0)
+    _a1=$(wc -l < "$_p1" 2>/dev/null || echo 0)
+    if [ "$_a1" -eq "$_b1" ] && [ "$_a1" -gt 0 ]; then
+      crontab "$_p1"
+    elif [ "$_b1" -gt 0 ]; then
+      warn "cron adoption skipped for $keyword ($aid): line count would change ($_b1 -> $_a1)"
+    fi
+    rm -f "$_p1"
   fi
   # Phase 2 MATCH BY TAG: dedup/replace keys on the tag only, so untagged user
   # jobs calling the same script are never touched.
-  local scope existing
-  scope="${tag}\$"
+  # SCOPE must match the tag wherever it sits, not only at end-of-line. Other
+  # one-off migrations append their own provenance markers AFTER our tag:
+  #   ... # dinomem-managed:auto_session_reset.py:kttal # stagger-session-ingest-v1 # dedupe-auto-session-reset-v1
+  # With the old anchored "${tag}$" those lines were INVISIBLE to phase 2, so
+  # the installer concluded the job was missing and REGISTERED a second copy.
+  # Measured 2026-10-12 against this box's crontab: 11 of 11 agents had an
+  # invisible auto_session_reset line, and a --repair-cron dry run for kttal
+  # duly planned "register" instead of "skip/update" -- i.e. 11 duplicate
+  # every-15-minute jobs, one per agent, on the next repair run.
+  #
+  # The boundary ($|whitespace) is still required so :kttal cannot match a
+  # hypothetical :kttal2 agent. Regex metacharacters in the tag (the "." in
+  # script names, "--path"/"--rollup" keywords) are escaped rather than left
+  # to chance.
+  local scope existing suffix want tag_re
+  tag_re=$(printf '%s' "$tag" | sed 's/[][\.^$*+?(){}|\\]/\\&/g')
+  scope="${tag_re}(\$|[[:space:]])"
   existing=$(crontab -l 2>/dev/null | grep -E "$scope" || true)
-  if [ "$existing" = "$managed_line" ]; then
+  # Preserve whatever another tool appended after our tag. Dropping those
+  # markers would make the owning migration think it never ran and re-apply.
+  suffix=""
+  case "$existing" in *"$tag"*) suffix="${existing##*"$tag"}" ;; esac
+  want="${managed_line}${suffix}"
+  if [ "$existing" = "$want" ]; then
     skip "$label (exists, up to date)"
   elif [ -n "$existing" ]; then
-    if [ "${DRY_RUN:-0}" = 1 ]; then plan "update cron: $label"; return; fi
-    { crontab -l 2>/dev/null | grep -vE "$scope"; echo "# $comment"; echo "$managed_line"; } | crontab -
+    if [ "$DRY_RUN" = 1 ]; then plan "update cron: $label"; return; fi
+    # Content differs — replace (only THIS agent's tagged line), carrying any
+    # foreign provenance markers across so they are not silently lost.
+    # `|| true`: grep -vE exits 1 when it filters EVERY line, which under
+    # pipefail would abort the group and feed `crontab -` an empty stream.
+    local _rest
+    _rest=$(crontab -l 2>/dev/null | grep -vE "$scope" || true)
+    { [ -n "$_rest" ] && printf '%s\n' "$_rest"; echo "# $comment"; echo "$want"; } | crontab -
     ok "$label (updated)"
   else
-    if [ "${DRY_RUN:-0}" = 1 ]; then plan "register cron: $label"; return; fi
-    { crontab -l 2>/dev/null; echo "# $comment"; echo "$managed_line"; } | crontab -
+    if [ "$DRY_RUN" = 1 ]; then plan "register cron: $label"; return; fi
+    local _cur
+    _cur=$(crontab -l 2>/dev/null || true)
+    { [ -n "$_cur" ] && printf '%s\n' "$_cur"; echo "# $comment"; echo "$want"; } | crontab -
     ok "$label (registered)"
   fi
 }
