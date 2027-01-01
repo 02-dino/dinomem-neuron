@@ -36,6 +36,10 @@ the same ones every adapter skill uses:
 - **Secrets stay on the workspace host.** The bridge runs there (or SSHes
   there); ChatGPT never receives workspace credentials or paths beyond what
   tool output itself contains.
+- **Principles stay host-side.** The optional workspace `principles/` set
+  (installed with `--with-principles` on a local harness) is read fresh by
+  the host-side advancer/improver jobs; expose it read-only through the
+  bridge only if you want ChatGPT grounded in it too.
 - **Schedules stay host-side.** Graph/synthesis/promotion and the judgment
   jobs run from the workspace host's crontab/systemd (see any adapter's
   `schedules.md`); ChatGPT triggers none of them.

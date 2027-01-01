@@ -112,7 +112,9 @@ adapters/<harness>/
 Flag conventions (all adapters):
 
 - `--workspace PATH` | `--remote user@host:/abs/path` — exactly one.
-- `--dry-run`, `--force` everywhere they make sense.
+- `--dry-run`, `--force` everywhere they make sense; `--with-principles`
+  on every local harness (optional starter `principles/` set copied into
+  the workspace copy-if-absent; uninstall keeps it).
 - Harness-specific location flags as needed (Muse: `--muse-home`;
   Claude Code: `--claude-home`; Codex: `--codex-home`; Cursor:
   `--cursor-home`; Hermes: `--hermes-home`; all native adapters also accept

@@ -28,6 +28,11 @@ instruction block with backup, config backup on change, MEMORY.md never
 written, no cron creation); muse/generic use standalone scripts with
 identical flag conventions.
 
+Every local harness accepts `--with-principles`: the optional starter
+`principles/` set is copied into the workspace copy-if-absent (existing
+files never overwritten; uninstall keeps it). Advancer/improver read it
+fresh each run when present.
+
 `--harness auto` detects among OpenClaw / Muse / Claude Code / Codex /
 Cursor / Hermes and fails closed unless exactly one is present; generic and
 openai-agents-sdk are always explicit; `--harness chatgpt` fails closed with
@@ -47,7 +52,7 @@ Uninstall mirrors install:
       owner/non-owner lanes. Add a capability-matrix row in
       [docs/HARNESS.md](../docs/HARNESS.md) with an honest verification status.
 - [ ] Flags: `--workspace|--remote`, `--target`, `--skills-dir`,
-      `--instructions`, `--dry-run`, `--force`; idempotent;
+      `--instructions`, `--dry-run`, `--force`, `--with-principles`; idempotent;
       marker-bounded instruction block with backup first; config backed up
       before change.
 - [ ] Never rewrite `MEMORY.md` unless your harness owns it as generated

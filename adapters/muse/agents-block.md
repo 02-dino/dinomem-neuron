@@ -8,3 +8,6 @@
 - Project work lives in `_note_project_*` files with current resume_state;
   claim before editing. Report only on real state change.
 - Graph/synthesis/promotion plumbing stays on the workspace host.
+- If workspace `principles/INDEX.md` exists, read it and the linked
+  principles fresh before planning or reviewing work; absent = no
+  principles layer. Owner instructions and safety rules outrank principles.

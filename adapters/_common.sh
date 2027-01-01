@@ -7,7 +7,9 @@
 # dinomem_adapter_install / _verify / _uninstall. Behavior mirrors the
 # muse/generic adapters: idempotent, marker-bounded instruction block with
 # backup first, config backup on change, MEMORY.md never written, no cron
-# jobs created, workspace data never touched on uninstall.
+# jobs created, workspace data never touched on uninstall (the one opt-in
+# exception: --with-principles copies the starter principles/ set into the
+# workspace, copy-if-absent; uninstall keeps it — user-owned once installed).
 # shellcheck shell=bash
 
 REPO="dinomem-neuron"
@@ -25,7 +27,7 @@ _expand() { # template -> path with {target}/{home}/{skills} substituted
 _parse() { # mode(install|verify|uninstall) args...
   MODE_ARG="$1"; shift
   WORKSPACE=""; REMOTE=""; TARGET="$PWD"; SKILLS_DIR=""; INSTRUCTIONS=""
-  HOME_DIR="${HOME_DEFAULT:-$HOME}"; DRY_RUN=0; FORCE=0; USER_SCOPE=0; SKIP_REMOTE=0
+  HOME_DIR="${HOME_DEFAULT:-$HOME}"; DRY_RUN=0; FORCE=0; USER_SCOPE=0; SKIP_REMOTE=0; WITH_PRINCIPLES=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --workspace) WORKSPACE="${2:-}"; shift 2 ;;
@@ -36,6 +38,7 @@ _parse() { # mode(install|verify|uninstall) args...
       --dry-run) DRY_RUN=1; shift ;;
       --force) FORCE=1; shift ;;
       --user) USER_SCOPE=1; shift ;;
+      --with-principles) WITH_PRINCIPLES=1; shift ;;
       --skip-remote-check) SKIP_REMOTE=1; shift ;;
       -h|--help) _usage; exit 0 ;;
       *)
@@ -71,7 +74,7 @@ _parse() { # mode(install|verify|uninstall) args...
 _usage() {
   cat <<EOF
 Usage: bash adapters/$HARNESS/install.sh (--workspace PATH | --remote user@host:PATH)
-         [--target DIR] [--skills-dir DIR] [--instructions FILE]${HOME_FLAG:+ [$HOME_FLAG DIR]} [--user] [--dry-run] [--force]
+         [--target DIR] [--skills-dir DIR] [--instructions FILE]${HOME_FLAG:+ [$HOME_FLAG DIR]} [--user] [--with-principles] [--dry-run] [--force]
        bash adapters/$HARNESS/verify.sh [--target DIR] [--skills-dir DIR] [--instructions FILE]${HOME_FLAG:+ [$HOME_FLAG DIR]} [--user] [--skip-remote-check]
        bash adapters/$HARNESS/uninstall.sh [--target DIR] [--skills-dir DIR] [--instructions FILE]${HOME_FLAG:+ [$HOME_FLAG DIR]} [--user] [--dry-run]
 
@@ -83,7 +86,28 @@ Usage: bash adapters/$HARNESS/install.sh (--workspace PATH | --remote user@host:
   --user              User/global scope instead of project scope (where supported)
   --dry-run           Print the plan, write/remove nothing
   --force             Allow changing an existing config to a different workspace
+  --with-principles   Copy the optional starter principles/ set into the workspace
+                      (copy-if-absent; existing files are never overwritten)
 EOF
+}
+
+_install_principles() { # copy-if-absent starter principles into the workspace
+  # Explicit opt-in (--with-principles) is the one adapter write into workspace
+  # data; existing files are user-owned and never overwritten.
+  if [ "$MODE_ARG" != install ] || [ "${WITH_PRINCIPLES:-0}" != 1 ]; then return 0; fi
+  if [ -n "$REMOTE" ]; then
+    local host="${REMOTE%%:*}" rpath="${REMOTE#*:}"
+    # shellcheck disable=SC2086
+    tar -cf - -C "$REPO_DIR" principles | ssh -o BatchMode=yes -o ConnectTimeout=15 ${DINOMEM_SSH_OPTS:-} "$host" "mkdir -p '$rpath' && tar -xf - --skip-old-files -C '$rpath'"
+  else
+    mkdir -p "$WORKSPACE/principles"
+    local f dst
+    for f in "$REPO_DIR/principles"/*.md; do
+      dst="$WORKSPACE/principles/$(basename "$f")"
+      [ -e "$dst" ] || cp "$f" "$dst"
+    done
+  fi
+  echo "principles:   starter set in workspace principles/ (existing files kept)"
 }
 
 dinomem_adapter_install() {
@@ -127,6 +151,7 @@ dinomem_adapter_install() {
   echo "  config:       $CONFIG"
   echo "  instructions: $INSTRUCTIONS (marker-bounded block, backup first)"
   echo "  schedules:    $CONFIG_DIR/schedules.md (doc only; no cron jobs created)"
+  [ "$WITH_PRINCIPLES" = 1 ] && echo "  principles:   starter set -> workspace principles/ (copy-if-absent)"
   local pair src dst
   for pair in ${EXTRA_COPIES:-}; do
     src="${pair%%:*}"; dst="$(_expand "${pair#*:}")"
@@ -148,6 +173,7 @@ dinomem_adapter_install() {
     cp "$ADAPTER_DIR/skills/$s/SKILL.md" "$SKILLS_DIR/$s/SKILL.md"
   done
   cp "$ADAPTER_DIR/schedules.md" "$CONFIG_DIR/schedules.md"
+  _install_principles
   for pair in ${EXTRA_COPIES:-}; do
     src="${pair%%:*}"; dst="$(_expand "${pair#*:}")"
     mkdir -p "$(dirname "$dst")"
@@ -162,7 +188,7 @@ dinomem_adapter_install() {
   if [ -f "$TARGET/MEMORY.md" ]; then
     memory_sha="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$TARGET/MEMORY.md")"
   fi
-  REPO="$REPO" VERSION="$VERSION" HARNESS="$HARNESS" MODE="$mode" WS_TARGET="$ws_target" \
+  REPO="$REPO" VERSION="$VERSION" HARNESS="$HARNESS" MODE="$mode" WS_TARGET="$ws_target" WITH_PRINCIPLES="$WITH_PRINCIPLES" \
   TARGET="$TARGET" SKILLS_DIR="$SKILLS_DIR" INSTRUCTIONS="$INSTRUCTIONS" MEMORY_SHA="$memory_sha" \
   python3 - "$CONFIG" <<'PY'
 import json, os, shutil, sys, time
@@ -176,7 +202,14 @@ cfg = {
     "skills_dir": os.environ["SKILLS_DIR"],
     "instructions_file": os.environ["INSTRUCTIONS"],
     "memory_md_sha256_at_install": os.environ["MEMORY_SHA"] or None,
+    "principles": os.environ.get("WITH_PRINCIPLES") == "1",
 }
+try:
+    _old = json.load(open(path)) if os.path.exists(path) else {}
+except Exception:
+    _old = {}
+if _old.get("principles") and _old.get("workspace") == cfg["workspace"]:
+    cfg["principles"] = True
 new = json.dumps(cfg, indent=2) + "\n"
 path = sys.argv[1]
 old = open(path).read() if os.path.exists(path) else ""
@@ -245,10 +278,10 @@ dinomem_adapter_verify() {
       _fail "python module missing or does not compile: $py"
     fi
   fi
-  local mode="" ws_target="" mem_sha=""
+  local mode="" ws_target="" mem_sha="" princ=""
   if [ -f "$CONFIG" ]; then
-    if read -r mode ws_target mem_sha <<EOF
-$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(c.get("mode",""), c.get("workspace",""), c.get("memory_md_sha256_at_install") or "-")' "$CONFIG" 2>/dev/null)
+    if read -r mode ws_target mem_sha princ <<EOF
+$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(c.get("mode",""), c.get("workspace",""), c.get("memory_md_sha256_at_install") or "-", "1" if c.get("principles") else "0")' "$CONFIG" 2>/dev/null)
 EOF
     then _pass "config valid ($mode $ws_target)"; else _fail "config unreadable"; fi
   else
@@ -266,6 +299,9 @@ EOF
   fi
   if [ "$mode" = local ] && [ -n "$ws_target" ]; then
     [ -d "$ws_target" ] && _pass "local workspace reachable" || _fail "local workspace missing: $ws_target"
+    if [ "$princ" = 1 ]; then
+      [ -f "$ws_target/principles/INDEX.md" ] && _pass "principles/INDEX.md present" || _fail "principles/INDEX.md missing in workspace"
+    fi
   elif [ "$mode" = remote ] && [ -n "$ws_target" ]; then
     if [ "$SKIP_REMOTE" = 1 ]; then
       echo "SKIP remote workspace check"
@@ -274,6 +310,11 @@ EOF
       # shellcheck disable=SC2086
       if ssh -o BatchMode=yes -o ConnectTimeout=10 ${DINOMEM_SSH_OPTS:-} "$host" "test -d '$rpath'" 2>/dev/null; then
         _pass "remote workspace reachable"
+        if [ "$princ" = 1 ]; then
+          # shellcheck disable=SC2086
+          ssh -o BatchMode=yes -o ConnectTimeout=10 ${DINOMEM_SSH_OPTS:-} "$host" "test -f '$rpath/principles/INDEX.md'" 2>/dev/null \
+            && _pass "principles/INDEX.md present" || _fail "principles/INDEX.md missing in workspace"
+        fi
       else
         _fail "remote workspace unreachable: $ws_target"
       fi
@@ -319,5 +360,6 @@ if begin in text and end in text:
             f.write(new)
 PY
   fi
+  echo "workspace principles/ (if installed) kept — user-owned"
   [ "$DRY_RUN" = 1 ] && echo "dry-run: nothing removed" || echo "uninstalled (workspace data and MEMORY.md untouched)"
 }

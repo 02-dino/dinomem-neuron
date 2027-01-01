@@ -22,10 +22,10 @@ for s in neuron-tools retrieval-routing project-notes note-claim dinomem-debug s
 done
 [ -f "$SKILLS_DEST/$REPO-muse/schedules.md" ] && pass "schedules doc present" || fail "schedules doc missing"
 
-MODE=""; TARGET=""; MEM_SHA=""
+MODE=""; TARGET=""; MEM_SHA=""; PRINC=""
 if [ -f "$CONFIG" ]; then
-  if read -r MODE TARGET MEM_SHA <<EOF
-$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(c.get("mode",""), c.get("workspace",""), c.get("memory_md_sha256_at_install") or "-")' "$CONFIG" 2>/dev/null)
+  if read -r MODE TARGET MEM_SHA PRINC <<EOF
+$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(c.get("mode",""), c.get("workspace",""), c.get("memory_md_sha256_at_install") or "-", "1" if c.get("principles") else "0")' "$CONFIG" 2>/dev/null)
 EOF
   then pass "config valid ($MODE $TARGET)"; else fail "config unreadable"; fi
 else
@@ -42,6 +42,9 @@ fi
 
 if [ "$MODE" = local ] && [ -n "$TARGET" ]; then
   [ -d "$TARGET" ] && pass "local workspace reachable" || fail "local workspace missing: $TARGET"
+  if [ "$PRINC" = 1 ]; then
+    [ -f "$TARGET/principles/INDEX.md" ] && pass "principles/INDEX.md present" || fail "principles/INDEX.md missing in workspace"
+  fi
 elif [ "$MODE" = remote ] && [ -n "$TARGET" ]; then
   if [ "$SKIP_REMOTE" = 1 ]; then
     echo "SKIP remote workspace check"
@@ -49,6 +52,11 @@ elif [ "$MODE" = remote ] && [ -n "$TARGET" ]; then
     HOST="${TARGET%%:*}"; RPATH="${TARGET#*:}"
     if ssh -o BatchMode=yes -o ConnectTimeout=10 ${DINOMEM_SSH_OPTS:-} "$HOST" "test -d '$RPATH'" 2>/dev/null; then
       pass "remote workspace reachable"
+      if [ "$PRINC" = 1 ]; then
+        # shellcheck disable=SC2086
+        ssh -o BatchMode=yes -o ConnectTimeout=10 ${DINOMEM_SSH_OPTS:-} "$HOST" "test -f '$RPATH/principles/INDEX.md'" 2>/dev/null \
+          && pass "principles/INDEX.md present" || fail "principles/INDEX.md missing in workspace"
+      fi
     else
       fail "remote workspace unreachable: $TARGET"
     fi

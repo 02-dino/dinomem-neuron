@@ -33,7 +33,8 @@ bash adapters/generic/install.sh --workspace /path/to/workspace \
 Flags: `--workspace PATH` or `--remote user@host:PATH`, `--target DIR`
 (default `$PWD`), `--skills-dir DIR` (default `<target>/skills`),
 `--instructions FILE` (default `AGENTS.md`, relative to target),
-`--dry-run`, `--force`. Idempotent; backs up the instruction file before
+`--dry-run`, `--with-principles` (optional starter
+`principles/` set copied into the workspace, copy-if-absent), `--force`. Idempotent; backs up the instruction file before
 writing its marker-bounded block. `--harness auto` never selects generic —
 generic is always explicit.
 

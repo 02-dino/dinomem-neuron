@@ -28,7 +28,8 @@ bash scripts/install.sh --harness hermes --remote user@host:/path/to/workspace -
 
 Flags: `--workspace PATH` or `--remote user@host:PATH`, `--target DIR`
 (default `$PWD`), `--skills-dir DIR`, `--instructions FILE`,
-`--hermes-home DIR`, `--user`, `--dry-run`, `--force`. Idempotent; backs up the
+`--hermes-home DIR`, `--user`, `--dry-run`, `--with-principles` (optional starter
+`principles/` set copied into the workspace, copy-if-absent), `--force`. Idempotent; backs up the
 instruction file before writing its marker-bounded block and backs up an
 existing `config.json` before changing it. Changing the configured
 workspace requires `--force`.
@@ -50,7 +51,8 @@ bash adapters/hermes/uninstall.sh --target /path/to/project [--dry-run]
 Pass the same `--skills-dir`/`--instructions`/`--user` you installed with
 if you customized them (verify/uninstall also read the instruction file
 back from config). Uninstall removes the wrapper skills, config, and
-instruction block; it never touches workspace data or `MEMORY.md`. Verify
+instruction block; it never touches workspace data or `MEMORY.md` (an installed
+`principles/` set is user-owned and kept). Verify
 honors `DINOMEM_SSH_OPTS` for non-default SSH identity/known-hosts setups.
 
 ## What gets installed

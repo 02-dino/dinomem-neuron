@@ -40,4 +40,5 @@ if begin in text and end in text:
         f.write((pre.rstrip() + "\n" + post.lstrip("\n")) if pre.strip() else post.lstrip("\n"))
 PY
 fi
+echo "workspace principles/ (if installed) kept — user-owned"
 [ "$DRY_RUN" = 1 ] && echo "dry-run: nothing removed" || echo "uninstalled (workspace data and MEMORY.md untouched)"

@@ -165,6 +165,11 @@ stalls. Self-review takes one pass; no subagent needed.
 4. **done_when verifiability** — the top-level `done_when:` must be runnable
    as a shell command (exit 0 = done). If it can't be checked by a script,
    rewrite it until it can.
+5. **Principles grounding** — if workspace `principles/INDEX.md` exists,
+   read it and the linked principles fresh (never a cached summary) and
+   check the plan against the applicable ones; record any deliberate
+   deviation in `rulings:`. Absent = no principles layer; owner
+   instructions and safety rules outrank principles.
 
 Fix any issue inline before writing `current_step: 1`. A plan that fails
 self-review is not ready to execute — fix it first.

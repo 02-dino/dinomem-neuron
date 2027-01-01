@@ -31,8 +31,9 @@ bash scripts/install.sh --workspace ~/.openclaw/workspace-myagent --agent-id mya
 ```
 
 Adapter flags: `--workspace PATH` or `--remote user@host:PATH`,
-`--muse-home DIR` (default `$MUSE_HOME` or `$HOME`), `--dry-run`,
-`--force`. The installer is idempotent and backs up AGENTS.md before
+`--muse-home DIR` (default `$MUSE_HOME` or `$HOME`), `--dry-run`, `--with-principles`
+(optional starter `principles/` set copied into the workspace,
+copy-if-absent), `--force`. The installer is idempotent and backs up AGENTS.md before
 writing its marker-bounded block.
 
 ## Verify / uninstall

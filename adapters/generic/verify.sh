@@ -26,10 +26,10 @@ for s in neuron-tools retrieval-routing project-notes note-claim dinomem-debug s
 done
 [ -f "$SKILLS_DIR/$REPO-generic/schedules.md" ] && pass "schedules doc present" || fail "schedules doc missing"
 
-MODE=""; WS_TARGET=""; MEM_SHA=""; CFG_INSTRUCTIONS=""
+MODE=""; WS_TARGET=""; MEM_SHA=""; CFG_INSTRUCTIONS=""; PRINC=""
 if [ -f "$CONFIG" ]; then
-  if read -r MODE WS_TARGET MEM_SHA CFG_INSTRUCTIONS <<EOF
-$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(c.get("mode",""), c.get("workspace",""), c.get("memory_md_sha256_at_install") or "-", c.get("instructions_file",""))' "$CONFIG" 2>/dev/null)
+  if read -r MODE WS_TARGET MEM_SHA CFG_INSTRUCTIONS PRINC <<EOF
+$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(c.get("mode",""), c.get("workspace",""), c.get("memory_md_sha256_at_install") or "-", c.get("instructions_file",""), "1" if c.get("principles") else "0")' "$CONFIG" 2>/dev/null)
 EOF
   then pass "config valid ($MODE $WS_TARGET)"; else fail "config unreadable"; fi
 else
@@ -49,6 +49,9 @@ fi
 
 if [ "$MODE" = local ] && [ -n "$WS_TARGET" ]; then
   [ -d "$WS_TARGET" ] && pass "local workspace reachable" || fail "local workspace missing: $WS_TARGET"
+  if [ "$PRINC" = 1 ]; then
+    [ -f "$WS_TARGET/principles/INDEX.md" ] && pass "principles/INDEX.md present" || fail "principles/INDEX.md missing in workspace"
+  fi
 elif [ "$MODE" = remote ] && [ -n "$WS_TARGET" ]; then
   if [ "$SKIP_REMOTE" = 1 ]; then
     echo "SKIP remote workspace check"
@@ -56,6 +59,11 @@ elif [ "$MODE" = remote ] && [ -n "$WS_TARGET" ]; then
     HOST="${WS_TARGET%%:*}"; RPATH="${WS_TARGET#*:}"
     if ssh -o BatchMode=yes -o ConnectTimeout=10 ${DINOMEM_SSH_OPTS:-} "$HOST" "test -d '$RPATH'" 2>/dev/null; then
       pass "remote workspace reachable"
+      if [ "$PRINC" = 1 ]; then
+        # shellcheck disable=SC2086
+        ssh -o BatchMode=yes -o ConnectTimeout=10 ${DINOMEM_SSH_OPTS:-} "$HOST" "test -f '$RPATH/principles/INDEX.md'" 2>/dev/null \
+          && pass "principles/INDEX.md present" || fail "principles/INDEX.md missing in workspace"
+      fi
     else
       fail "remote workspace unreachable: $WS_TARGET"
     fi

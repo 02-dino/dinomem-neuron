@@ -9,3 +9,6 @@
   claim before editing. Report only on real state change.
 - Graph/synthesis/promotion plumbing stays on the workspace host; schedules
   are host-side (see the adapter `schedules.md`), never ephemeral harness timers.
+- If workspace `principles/INDEX.md` exists, read it and the linked
+  principles fresh before planning or reviewing work; absent = no
+  principles layer. Owner instructions and safety rules outrank principles.

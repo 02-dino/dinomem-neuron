@@ -25,3 +25,6 @@ source of truth. Secrets stay on the workspace host; never copy them here.
   on the workspace host (never Muse VM timers) with Muse supervising
   over SSH; run one active equivalent at a time: compare outputs before
   switching, and disable the replaced equivalent when switching.
+- If workspace `principles/INDEX.md` exists, read it and the linked
+  principles fresh when planning or reviewing a project, and ground the
+  plan/review in them; absent = no principles layer.

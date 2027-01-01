@@ -110,6 +110,13 @@ OpenClaw; `--harness auto` detects among OpenClaw / Muse / Claude Code /
 Codex / Cursor / Hermes and fails closed unless exactly one is present;
 generic and the OpenAI Agents SDK are always explicit.
 
+Optional on every local harness: add `--with-principles` to copy the
+starter [`principles/`](principles/INDEX.md) set (16 engineering/agent
+principles, index is link-only) into your workspace `principles/`,
+copy-if-absent — your edits are never overwritten and uninstall keeps it.
+When present, the Project Advancer and Improver read it fresh each run and
+plans/reviews ground in it; absent, nothing changes.
+
 ### OpenClaw
 
 **Step 1 — dinomem must be installed first**
@@ -710,6 +717,7 @@ On OpenClaw these lanes are registered by the installer. On every non-OpenClaw h
 | `--no-cron` | — | Skip crontab registration |
 | `--repair-cron` | — | **Idempotent "just fix the crons" mode.** Skips every heavy/one-time phase and jumps straight to registering the note-lifecycle crons (Advancer / Improver / Verified Note Deleter / Note Cron Gate) + self-check. Safe to re-run any time a prior install left a lane unregistered. |
 | `--force` | — | Overwrite existing scripts |
+| `--with-principles` | — | Copy the optional starter `principles/` set into `<workspace>/principles/` (copy-if-absent; never overwrites edits) |
 
 ---
 
@@ -748,6 +756,7 @@ On OpenClaw these lanes are registered by the installer. On every non-OpenClaw h
 │   └── PERSISTENT_AUTO.md      # Auto-promoted by memory_promote.py (do not edit)
 ├── memory/
 │   └── _permanent.md           # Promoted permanent lessons (do not edit)
+├── principles/                 # Optional (--with-principles): starter principles, INDEX.md is link-only
 ├── docs/                       # Long documents for RAG (you add files here)
 └── kb/
     ├── memory_neuron/          # memory store — L2/L3/L4 synthesis artifacts

@@ -158,7 +158,9 @@ def memory_instructions() -> str:
     return ("Route recall by question shape: curated facts from app memory, "
             "hybrid recall for the archive, exact search for identifiers, "
             "docs RAG / SQL / code graph for their stores. Corpus/session "
-            "search is owner-only.")
+            "search is owner-only. If workspace principles/INDEX.md exists, "
+            "read it and the linked principles fresh before planning or "
+            "reviewing work.")
 
 
 class DinomemMemoryHooks(RunHooks):

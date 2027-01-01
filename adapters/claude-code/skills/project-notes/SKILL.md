@@ -27,3 +27,6 @@ source of truth. Secrets stay on the workspace host; never copy them here.
   triggers on the workspace host (host crontab/systemd, never ephemeral
   harness timers) with your agent supervising over SSH; run one active equivalent at a time: compare outputs before
   switching, and disable the replaced equivalent when switching.
+- If workspace `principles/INDEX.md` exists, read it and the linked
+  principles fresh when planning or reviewing a project, and ground the
+  plan/review in them; absent = no principles layer.

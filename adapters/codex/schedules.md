@@ -18,6 +18,10 @@ The judgment jobs below are the ones an adapter user typically wires up:
 | Verified note deleter | Gate-driven | Retire notes tagged `verified: true` (snapshot first, claim-aware) |
 | Daily note review | Daily | Retire notes whose `done_when` is met or past `stale_after`; claim-aware |
 
+Advancer and improver read workspace `principles/INDEX.md` and every
+principle it links fresh at the start of each run when present (never from
+a cached summary); absent = no principles layer.
+
 Create these on the workspace host (crontab/systemd timer there),
 pointing at the workspace in `config.json`. Shadow-run against the old
 harness first and disable the equivalent old job at cutover so output

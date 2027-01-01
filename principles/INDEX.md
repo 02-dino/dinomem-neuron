@@ -1,0 +1,18 @@
+# Principles
+
+- [Measure before claiming](measure-before-claiming.md)
+- [Verify the artifact, not the report](verify-the-artifact.md)
+- [Smallest change that works](smallest-change-that-works.md)
+- [Reversible by default](reversible-by-default.md)
+- [One source of truth](one-source-of-truth.md)
+- [Fail loud, not silent](fail-loud.md)
+- [Safe to re-run](safe-to-rerun.md)
+- [Respect boundaries and ownership](respect-boundaries.md)
+- [Clarity over cleverness](clarity-over-cleverness.md)
+- [Automate the repeat, not the exception](automate-the-repeat.md)
+- [Delete before adding](delete-before-adding.md)
+- [Name the tradeoff](name-the-tradeoff.md)
+- [Protect the data entrusted to you](protect-the-data.md)
+- [Test the failure path](test-the-failure-path.md)
+- [Checkpoint long work](checkpoint-long-work.md)
+- [Leave a trail](leave-a-trail.md)
