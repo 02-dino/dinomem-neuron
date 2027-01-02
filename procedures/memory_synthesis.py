@@ -6,14 +6,20 @@ Reads the association graph (kb/memory_neuron/memory_graph.json) produced by
 memory_graph.py, finds clusters of RELATED-BUT-NOT-DUPLICATE memories, and asks
 the LLM whether a genuine higher-level pattern emerges across each cluster.
 
-DRAFT-ONLY by design:
-  - Output goes to proposals/ (a human review queue), NEVER into the memory pool.
-  - Nothing is ingested or indexed. No feedback loop.
+AUTO by design, with machine gates instead of a human queue:
+  - Output goes to kb/memory_neuron/l3_synthesis/ (SYNTHESIS.md +
+    current_insights.json), which memory_promote.py consumes automatically.
+  - Promotion is probation-based: an insight must re-surface across separate
+    runs, pass contradiction checks, and clear convergence/confidence/
+    recurrence gates before it reaches always-on context; decay demotes it
+    when it stops recurring. No owner approval step.
+  - Synthesis output is never re-ingested as source memory (feedback-loop
+    firewall: the graph scans memory/*.md, not kb/memory_neuron/).
   - The LLM is told to be skeptical and return NONE when there's no real pattern
     (apophenia guard). Every kept insight carries confidence + source provenance.
 
 Usage:
-  python3 memory_synthesis.py             # synthesize, write draft to proposals/
+  python3 memory_synthesis.py             # synthesize into l3_synthesis/
   python3 memory_synthesis.py --dry-run   # show clusters only, no LLM calls
   python3 memory_synthesis.py --max-clusters 6
 
@@ -38,11 +44,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from extract_memory import call_llm  # noqa: E402
 
-# Optional git-backing (support-only). Synthesis is DRAFT-ONLY (proposals/, never
-# auto-ingested) and its clustering/verification/gating logic is fully unchanged.
-# Git only ATTACHES a commit-anchor to the JSON handoff for the promoter, so a
-# reviewer can trace which memory-dir commit a proposed insight was synthesized
-# from. Absent git -> field omitted, handoff unchanged.
+# Optional git-backing (support-only). Git only ATTACHES a commit-anchor to
+# the JSON handoff for the promoter, so the audit trail shows which memory-dir
+# commit an insight was synthesized from. Absent git -> field omitted.
 try:
     import git_history as _gh
 except Exception:
@@ -98,7 +102,7 @@ DB_PATH = Path(os.environ.get("DINOMEM_MEMORY_DB", _DB_DEFAULT))
 GRAPH_JSON = _WS / "kb/memory_neuron/l2_graph/memory_graph.json"
 # Generated L3 insight drafts live in their own subfolder (they accumulate as
 # dated files, unlike the always-overwritten L2 graph). kb/memory_neuron/ is
-# scanned by no indexer → no feedback loop. Design docs stay in proposals/.
+# scanned by no indexer → no feedback loop.
 OUT_DIR = _WS / "kb/memory_neuron/l3_synthesis"
 
 # Timestamped stdout. These lines land in logs/memory_synthesis.log via cron,
@@ -996,9 +1000,9 @@ def main():
         f"# Memory Synthesis (layer 3) — current snapshot",
         f"_generated {stamp} · {len(kept)} distinct insight(s) from {raw_count} raw / {len(clusters)} cluster(s) · {len(new_entries)} new this run_",
         "",
-        "> DRAFT for human review. NOT memory. Nothing here is indexed or trusted",
-        "> until you promote it. Each item is an LLM-proposed emergent pattern with",
-        "> confidence + source provenance — verify before believing.",
+        "> Machine-gated synthesis snapshot. Insights promote automatically only",
+        "> after probation, contradiction checks, and convergence/confidence gates;",
+        "> each item carries confidence + source provenance for audit.",
         "> `convergence` = how many independent clusters surfaced the same pattern.",
         "> `first seen` = when this insight first appeared (see insight_history.jsonl).",
         "",

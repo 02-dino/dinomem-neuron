@@ -23,3 +23,8 @@ a cached summary); absent = no principles layer.
 Create these on the workspace host (crontab/systemd timer there),
 pointing at the workspace in `config.json`. Shadow-run against the old harness first and disable the
 equivalent old job at cutover so output never duplicates.
+
+Autonomy: graph, synthesis, contradiction, promotion, advancer, improver,
+deleter, and daily review run automatically; approval only for destructive/
+external project steps and hook/cron runtime installs. Base routine proposals
+auto-apply by default (`DINOMEM_AUTO_APPLY=1`). Report state changes after.

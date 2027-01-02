@@ -700,6 +700,22 @@ On OpenClaw these lanes are registered by the installer. On every non-OpenClaw h
 
 ---
 
+## Autonomy defaults
+
+Routine memory operations run and apply on their own; no owner touch is
+needed. Approval is reserved for consequential or runtime-mutating actions.
+
+| Operation | Default | Safety gates |
+|---|---|---|
+| Graph build, synthesis, contradiction check, promotion, topic index, ingest, code-graph refresh | Auto (scheduled) | Convergence/confidence/recurrence gates, probation + decay, contradiction blocking with automatic re-evaluation, rate limits, audit logs, git-reversible |
+| Behavior promotion to a skill | Auto-written | Convergence ≥ 3, dedupe |
+| Behavior promotion to a hook or cron | Staged for owner confirmation | Runtime-mutating + recurring cost; safety validation and cross-repo dedupe run before staging |
+| Project advancer / improver | Auto, gate-driven | Claim-aware; destructive, external, sending, spending, and credential steps pause for approval |
+| Verified-note deleter, daily note review, ideator critique | Auto | Snapshot before retire, claim-aware, `done_when`/`stale_after` checks |
+| Base self-improvement memory/skill/root + skill archives | Auto-apply (`DINOMEM_AUTO_APPLY=1`, cap `DINOMEM_AUTO_APPLY_MAX=5`) | Leaf-writer guards, no-overwrite dedupe, audit log; `DINOMEM_AUTO_APPLY=0` is proposal-only |
+
+---
+
 ## Compatibility
 
 | Potential clash | What happens | How to avoid |

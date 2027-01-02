@@ -12,3 +12,6 @@
 - If workspace `principles/INDEX.md` exists, read it and the linked
   principles fresh before planning or reviewing work; absent = no
   principles layer. Owner instructions and safety rules outrank principles.
+- Autonomy: routine memory/graph/synthesis/promotion/project ops run
+  automatically; approval only for destructive/external steps, hook/cron
+  runtime installs, irreversible deletion, sending, or spending.
